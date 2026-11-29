@@ -1,0 +1,6 @@
+{
+  "name": "CephCompensatePro",
+  "description": "Orthodontic Skeletal, Dental & Soft Tissue Compensation Detector for MDS Orthodontics Postgraduate students and clinicians.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}
