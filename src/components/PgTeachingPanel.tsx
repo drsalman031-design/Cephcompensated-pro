@@ -1,5 +1,4 @@
-import { useState } from 'react';
-import { Check, Copy, GraduationCap, MessageSquareQuote } from 'lucide-react';
+import { GraduationCap, MessageSquareQuote } from 'lucide-react';
 import { CephValues, DiagnosticResult } from '../types/ceph';
 
 interface PgTeachingPanelProps {
@@ -8,17 +7,12 @@ interface PgTeachingPanelProps {
 }
 
 export function PgTeachingPanel({ values, diagnosis }: PgTeachingPanelProps) {
-  const [copied, setCopied] = useState(false);
+  const presentationPoints = diagnosis.casePresentation
+    .split(/(?<=[.!?])\s+/)
+    .map((s) => s.trim())
+    .filter(Boolean);
 
-  const handleCopy = async () => {
-    try {
-      await navigator.clipboard.writeText(diagnosis.casePresentation);
-      setCopied(true);
-      setTimeout(() => setCopied(false), 1800);
-    } catch {
-      // Clipboard may be unavailable in restricted contexts
-    }
-  };
+  const pointLabels = ['Skeletal & Vertical', 'Dentoalveolar & Compensation', 'Soft Tissue & Pathway'];
 
   return (
     <section
@@ -35,7 +29,7 @@ export function PgTeachingPanel({ values, diagnosis }: PgTeachingPanelProps) {
               MDS PG Viva &amp; Chairside Case Presentation
             </h2>
             <p className="mt-0.5 text-[11px] text-slate-500">
-              Proffit&apos;s Envelope of Discrepancy, exam-ready opening statement, and viva questions tailored to this case.
+              Proffit&apos;s Envelope of Discrepancy, point-wise case summary, and simple exam viva questions.
             </p>
           </div>
         </div>
@@ -44,34 +38,39 @@ export function PgTeachingPanel({ values, diagnosis }: PgTeachingPanelProps) {
         </span>
       </div>
 
-      {/* Proffit's Envelope + Chairside Presentation */}
-      <div className="grid grid-cols-1 gap-4 lg:grid-cols-[minmax(0,42fr)_minmax(0,58fr)]">
-        <div className="rounded-xl border border-slate-200 bg-slate-50/50 p-4">
-          <h3 className="text-xs font-bold uppercase tracking-wide text-slate-600">
-            Proffit&apos;s Envelope of Discrepancy
-          </h3>
+      {/* Proffit's Envelope + Point-Wise Chairside Presentation */}
+      <div className="grid grid-cols-1 gap-4 lg:grid-cols-[minmax(0,44fr)_minmax(0,56fr)]">
+        <div className="rounded-xl border border-slate-200 bg-gradient-to-b from-slate-50/70 to-white p-4">
+          <div className="flex items-center justify-between gap-2">
+            <h3 className="text-xs font-bold uppercase tracking-wide text-slate-700">
+              Proffit&apos;s Envelope of Discrepancy
+            </h3>
+            <span className="rounded-full bg-slate-100 px-2 py-0.5 font-mono text-[10px] font-semibold text-slate-700">
+              ANB {values.anb}°
+            </span>
+          </div>
           <ProffitEnvelopeSvg anb={values.anb} pathway={diagnosis.pathway} />
         </div>
 
         <div className="flex flex-col justify-between rounded-xl border border-teal-700/20 bg-teal-50/45 p-4">
           <div>
-            <div className="flex items-center justify-between gap-2">
-              <div className="flex items-center gap-1.5 text-xs font-bold text-teal-950">
-                <MessageSquareQuote className="h-4 w-4 text-[#117F73]" aria-hidden="true" />
-                <span>Chairside Case Presentation</span>
-              </div>
-              <button
-                type="button"
-                onClick={handleCopy}
-                className="no-print inline-flex items-center gap-1 rounded-md border border-teal-700/20 bg-white px-2 py-1 text-[11px] font-semibold text-[#0F766E] hover:bg-teal-50 cursor-pointer"
-              >
-                {copied ? <Check className="h-3 w-3" /> : <Copy className="h-3 w-3" />}
-                {copied ? 'Copied' : 'Copy'}
-              </button>
+            <div className="flex items-center gap-1.5 text-xs font-bold text-teal-950">
+              <MessageSquareQuote className="h-4 w-4 text-[#117F73]" aria-hidden="true" />
+              <span>Chairside Case Presentation</span>
             </div>
-            <p className="mt-2.5 text-xs leading-relaxed text-slate-700">
-              {diagnosis.casePresentation}
-            </p>
+            <ul className="mt-2.5 space-y-2 text-xs leading-relaxed text-slate-700">
+              {presentationPoints.map((pt, idx) => (
+                <li key={idx} className="flex items-start gap-2">
+                  <span className="mt-1.5 h-1.5 w-1.5 shrink-0 rounded-full bg-[#117F73]" aria-hidden="true" />
+                  <span>
+                    <span className="font-semibold text-slate-900">
+                      {pointLabels[idx] ?? `Point ${idx + 1}`}:{' '}
+                    </span>
+                    {pt}
+                  </span>
+                </li>
+              ))}
+            </ul>
           </div>
           <div className="mt-3 border-t border-teal-700/10 pt-2 font-mono text-[11px] text-teal-900/80">
             Pathway: <span className="font-semibold">{diagnosis.pathway}</span>
@@ -117,86 +116,107 @@ function ProffitEnvelopeSvg({
   // Map ANB deviation from ideal (2°) onto concentric envelope radii
   const dev = Math.min(9, Math.abs(anb - 2));
   const dir = anb >= 2 ? 1 : -1;
-  const cx = 130;
+  const cx = 140;
   const cy = 78;
-  const dotX = cx + dir * (dev / 9) * 62;
-  const dotY = cy - (dev / 9) * 14;
+  const dotX = cx + dir * (dev / 9) * 76;
+  const dotY = cy - (dev / 9) * 10;
 
   const zoneColor =
     pathway === 'Pre-Surgical Decompensation + Orthognathic Surgery'
-      ? '#BE123C'
+      ? '#E11D48'
       : pathway === 'Growth Modification / Functional Therapy (if growing)'
-      ? '#B45309'
+      ? '#D97706'
       : '#0F766E';
 
   return (
-    <svg
-      viewBox="0 0 260 156"
-      className="mt-2 h-36 w-full"
-      role="img"
-      aria-label="Proffit Envelope of Discrepancy"
-    >
-      {/* Outer Ring: Orthognathic Surgery */}
-      <ellipse
-        cx={cx}
-        cy={cy}
-        rx="102"
-        ry="62"
-        fill="#FFF1F2"
-        stroke="#FDA4AF"
-        strokeWidth="1.2"
-        strokeDasharray="4 2"
-      />
-      <text x={cx} y="27" textAnchor="middle" className="fill-rose-700 font-mono text-[8.5px] font-semibold">
-        Orthognathic Surgery (Outer)
-      </text>
-
-      {/* Middle Ring: Growth Modification */}
-      <ellipse
-        cx={cx}
-        cy={cy}
-        rx="70"
-        ry="42"
-        fill="#FFFBEB"
-        stroke="#FCD34D"
-        strokeWidth="1.2"
-      />
-      <text x={cx} y="47" textAnchor="middle" className="fill-amber-800 font-mono text-[8.5px] font-semibold">
-        Growth Modification (Middle)
-      </text>
-
-      {/* Inner Ring: Orthodontic Camouflage */}
-      <ellipse
-        cx={cx}
-        cy={cy}
-        rx="38"
-        ry="22"
-        fill="#F0FDFA"
-        stroke="#5EEAD4"
-        strokeWidth="1.3"
-      />
-      <text x={cx} y={cy + 3} textAnchor="middle" className="fill-teal-800 font-mono text-[8px] font-bold">
-        Ortho Only
-      </text>
-
-      {/* Patient Marker */}
-      <circle cx={dotX} cy={dotY} r="5" fill={zoneColor} stroke="#FFFFFF" strokeWidth="1.5" />
-      <text
-        x={dotX}
-        y={dotY + 14}
-        textAnchor="middle"
-        fill={zoneColor}
-        className="font-mono text-[8.5px] font-bold"
+    <div className="mt-2 space-y-2">
+      <svg
+        viewBox="0 0 280 154"
+        className="h-36 w-full"
+        role="img"
+        aria-label="Proffit Envelope of Discrepancy"
       >
-        Case (ANB {anb}°)
-      </text>
+        <defs>
+          <radialGradient id="envOuter" cx="50%" cy="50%" r="55%">
+            <stop offset="0%" stopColor="#FFF1F2" stopOpacity="0.4" />
+            <stop offset="100%" stopColor="#FFE4E6" stopOpacity="0.85" />
+          </radialGradient>
+          <radialGradient id="envMid" cx="50%" cy="50%" r="55%">
+            <stop offset="0%" stopColor="#FFFBEB" stopOpacity="0.5" />
+            <stop offset="100%" stopColor="#FEF3C7" stopOpacity="0.9" />
+          </radialGradient>
+          <radialGradient id="envInner" cx="50%" cy="50%" r="55%">
+            <stop offset="0%" stopColor="#F0FDFA" stopOpacity="0.8" />
+            <stop offset="100%" stopColor="#CCFBF1" stopOpacity="0.95" />
+          </radialGradient>
+        </defs>
 
-      <text x="16" y="148" className="fill-slate-400 font-mono text-[8px]">
-        Class III (−)
-      </text>
-      <text x="244" y="148" textAnchor="end" className="fill-slate-400 font-mono text-[8px]">
-        Class II (+)
-      </text>
-    </svg>
+        {/* Subtle axes */}
+        <line x1="22" y1={cy} x2="258" y2={cy} stroke="#E2E8F0" strokeWidth="1" strokeDasharray="3 3" />
+        <line x1={cx} y1="12" x2={cx} y2="144" stroke="#E2E8F0" strokeWidth="1" strokeDasharray="3 3" />
+
+        {/* Outer Ring: Orthognathic Surgery */}
+        <ellipse
+          cx={cx}
+          cy={cy}
+          rx="114"
+          ry="64"
+          fill="url(#envOuter)"
+          stroke="#FDA4AF"
+          strokeWidth="1.4"
+          strokeDasharray="5 3"
+        />
+
+        {/* Middle Ring: Growth Modification */}
+        <ellipse
+          cx={cx}
+          cy={cy}
+          rx="78"
+          ry="44"
+          fill="url(#envMid)"
+          stroke="#FBBF24"
+          strokeWidth="1.4"
+        />
+
+        {/* Inner Ring: Orthodontic Camouflage */}
+        <ellipse
+          cx={cx}
+          cy={cy}
+          rx="42"
+          ry="24"
+          fill="url(#envInner)"
+          stroke="#2DD4BF"
+          strokeWidth="1.6"
+        />
+
+        {/* Soft halo + Patient Marker */}
+        <circle cx={dotX} cy={dotY} r="10" fill={zoneColor} fillOpacity="0.18" />
+        <circle cx={dotX} cy={dotY} r="5.5" fill={zoneColor} stroke="#FFFFFF" strokeWidth="2" />
+
+        {/* Axis labels */}
+        <text x="20" y="148" className="fill-slate-400 font-mono text-[8.5px] font-medium">
+          Class III (−)
+        </text>
+        <text x="260" y="148" textAnchor="end" className="fill-slate-400 font-mono text-[8.5px] font-medium">
+          Class II (+)
+        </text>
+      </svg>
+
+      {/* Clean non-overlapping legend pills */}
+      <div className="flex flex-wrap items-center justify-center gap-1.5 text-[10px] font-semibold">
+        <span className="inline-flex items-center gap-1 rounded-full border border-teal-200 bg-teal-50 px-2 py-0.5 text-teal-800">
+          <span className="h-2 w-2 rounded-full bg-[#0F766E]" />
+          Ortho Only
+        </span>
+        <span className="inline-flex items-center gap-1 rounded-full border border-amber-200 bg-amber-50 px-2 py-0.5 text-amber-800">
+          <span className="h-2 w-2 rounded-full bg-[#D97706]" />
+          Growth Mod
+        </span>
+        <span className="inline-flex items-center gap-1 rounded-full border border-rose-200 bg-rose-50 px-2 py-0.5 text-rose-800">
+          <span className="h-2 w-2 rounded-full bg-[#E11D48]" />
+          Surgery
+        </span>
+      </div>
+    </div>
   );
 }

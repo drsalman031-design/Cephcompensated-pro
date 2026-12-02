@@ -1711,63 +1711,49 @@ function buildVivaQAs(
 ): VivaQA[] {
   const q1: VivaQA = {
     id: 'viva-steiner-proffit',
-    topic: "Steiner's Compromises & Proffit's Envelope",
+    topic: 'Treatment Pathway & Envelope of Discrepancy',
     question:
       ctx.skeletalClass === 'Class II'
-        ? `With ANB at ${v.anb}° and IMPA at ${v.impa}°, how do Steiner's acceptable compromises and Proffit's Envelope of Discrepancy guide camouflage vs. surgery here?`
+        ? 'Why is this Class II case suited for camouflage vs growth modification vs orthognathic surgery?'
         : ctx.skeletalClass === 'Class III'
-        ? `With ANB at ${v.anb}° and U1–SN at ${v.u1Sn}°, what are the limits of dental compensation under Steiner's compromises and Proffit's Envelope?`
-        : `Even in a Class I skeletal base (ANB ${v.anb}°), how do Steiner's acceptable compromises and Proffit's Envelope apply to incisor positioning (U1–NA ${v.u1Na}°, L1–NB ${v.l1Nb}°)?`,
+        ? 'What determines whether this Class III case can be camouflaged or needs jaw surgery?'
+        : 'In a Class I skeletal base, when do we still consider premolar extractions?',
     answer:
       ctx.skeletalClass === 'Class II'
-        ? `Steiner's chevron compromises state that for each degree ANB increases above 2°, lower incisors may procline slightly while upper incisors upright to preserve occlusal contact. However, Proffit's Envelope caps orthodontic tooth movement (~2–3 mm L1 advancement, ~6–7 mm U1 retraction). Since IMPA is ${v.impa}° and Dental Compensation is ${ctx.dentalCompensationIndex}%, ${
-            v.anb >= 8 || v.impa > 102
-              ? 'further camouflage risks alveolar dehiscence—surgical mandibular advancement after decompensation is safer.'
-              : 'careful camouflage remains feasible without violating the labial cortical plate.'
-          }`
+        ? `It depends on skeletal severity, patient age (growth potential), and existing incisor inclination. Mild-to-moderate discrepancies with adequate bone support can be camouflaged; growing patients with retrognathic mandibles respond to functional appliances, whereas severe discrepancies beyond Proffit's envelope require surgical mandibular advancement.`
         : ctx.skeletalClass === 'Class III'
-        ? `In Class III bases, Steiner compromises permit upper incisor proclination and lower incisor uprighting to achieve positive overjet. Proffit's Envelope limits lingual L1 retraction to ~2–3 mm before lingual cortical plate perforation occurs. Here IMPA is ${v.impa}° and U1–SN is ${v.u1Sn}° (${ctx.compensationStatus}): ${
-            v.anb <= -4.5 || v.impa < 82
-              ? 'compensation is exhausted or beyond bone limits, indicating pre-surgical decompensation.'
-              : 'limited camouflage may succeed if adequate symphyseal bone exists.'
-          }`
-        : `Steiner's ideal U1–NA (22°) and L1–NB (25°) maintain a harmonious interincisal angle (${ctx.interincisalAngle}° here). When incisors procline simultaneously (U1–NA ${v.u1Na}°, L1–NB ${v.l1Nb}°), Proffit's Envelope permits retraction via extraction space up to ~7 mm, constrained by cortical thickness and lip response.`,
+        ? `Camouflage works only if the skeletal discrepancy is mild-to-moderate and the lower incisors are not already overly retroclined against the lingual cortical plate. Severe skeletal Class III or exhausted dental compensation requires pre-surgical decompensation followed by orthognathic surgery.`
+        : `Even with a Class I jaw base, extractions (typically four first premolars) are indicated when there is severe crowding or bimaxillary dentoalveolar protrusion with procumbent lips, so incisors can be uprighted over basal bone.`,
   };
 
   const q2: VivaQA = {
     id: 'viva-tweed',
-    topic: "Tweed's Diagnostic Facial Triangle",
-    question: `Calculate Tweed's Triangle for this patient (FMA ${v.fma}°, IMPA ${v.impa}°) and explain how FMIA alters your anchorage and extraction plan.`,
-    answer: `By Tweed's geometric identity (FMA + FMIA + IMPA = 180°), FMIA equals ${ctx.fmia}° (Tweed norm: 65°–68°). ${
-      v.fma > 29
-        ? `Because FMA is high (${v.fma}°), Tweed emphasized keeping IMPA upright (≤ 90°) to preserve FMIA ≥ 65° and prevent clockwise mandibular rotation; maximum vertical/sagittal anchorage is critical.`
-        : v.fma < 21
-        ? `Because FMA is low (${v.fma}°), the mandible can tolerate slightly higher IMPA (~92°–95°) while maintaining an adequate FMIA (${ctx.fmia}°), offering greater latitude for non-extraction or bite-opening mechanics.`
-        : `With normodivergent FMA (${v.fma}°), an FMIA of ${ctx.fmia}° ${
-            ctx.fmia < 62
-              ? 'indicates substantial lower incisor proclination requiring space/anchorage planning.'
-              : 'sits close to Tweed’s balanced facial target.'
-          }`
-    }`,
+    topic: 'Dentoalveolar Compensation & Tweed Triangle',
+    question:
+      ctx.skeletalClass === 'Class II'
+        ? 'How do the upper and lower incisors naturally compensate in a skeletal Class II case, and what limit does Tweed set?'
+        : ctx.skeletalClass === 'Class III'
+        ? 'How do the incisors naturally compensate in a skeletal Class III case?'
+        : 'Why does Tweed emphasize FMIA alongside FMA and IMPA?',
+    answer:
+      ctx.skeletalClass === 'Class II'
+        ? `Naturally, the lower incisors procline (higher IMPA) and the upper incisors often upright (as in Class II Div 2) to maintain occlusal contact. Tweed's triangle reminds us not to flare the lower incisors excessively—especially in high-angle (steep FMA) faces—and to keep FMIA around 65°–68° for facial balance and periodontal stability.`
+        : ctx.skeletalClass === 'Class III'
+        ? `Naturally, the upper incisors procline labially while the lower incisors retrocline lingually to mask the reverse overjet. Before orthognathic surgery, we must reverse (decompensate) these tooth movements so the jaws can be corrected fully.`
+        : `Because FMA + FMIA + IMPA always equals 180°, FMIA links lower incisor tilt directly to the cranial reference (Frankfort Horizontal). In steeper faces (high FMA), incisors must be kept more upright to preserve lip harmony and anchorage.`,
   };
 
   const q3: VivaQA = {
     id: 'viva-holdaway-wits',
     topic: !ctx.witsAnbConsistent
-      ? 'Wits Appraisal vs ANB & Holdaway Soft Tissue'
-      : 'Holdaway Soft Tissue Masking & Extraction Decision',
+      ? 'Wits Appraisal vs ANB & Soft Tissue'
+      : 'Soft Tissue Masking & Extraction Planning',
     question: !ctx.witsAnbConsistent
-      ? `Why do ANB (${v.anb}°) and Wits (${v.wits} mm) diverge in this tracing, and how does Holdaway's upper lip thickness (${v.uLipThickness} mm) affect treatment?`
-      : `How do Holdaway's upper lip thickness (${v.uLipThickness} mm) and Nasolabial Angle (${v.nla}°) modulate your Soft Tissue Masking Index (${ctx.softTissueMaskingIndex}%)?`,
-    answer: `Holdaway emphasized that soft tissue thickness (${v.uLipThickness} mm; norm 15 mm) governs how much skeletal/dental disharmony shows on the face—thicker lips (≥ 17 mm) absorb incisor change (~1:3 ratio) and mask discrepancy, whereas thin lips (< 12 mm) drop back nearly 1:1. With NLA at ${v.nla}° and E-line at ${v.uLipE} / ${v.lLipE} mm, ${
-      v.nla > 110
-        ? 'upper incisor retraction is contraindicated to avoid flattening the lip.'
-        : 'retraction or torque control can be tailored safely to preserve lip support.'
-    }${
-      !ctx.witsAnbConsistent
-        ? ` Meanwhile, Jacobson's Wits uses the functional occlusal plane (AO–BO) to eliminate geometric distortion of ANB caused by cranial base inclination (S–N) or Nasion position.`
-        : ''
-    }`,
+      ? 'Why do ANB and Wits sometimes disagree, and how do you decide which one to trust?'
+      : 'How do upper lip thickness and nasolabial angle guide your incisor retraction plan?',
+    answer: !ctx.witsAnbConsistent
+      ? `ANB depends on Nasion and the S–N plane inclination, so a steep S–N or forward/backward Nasion can distort ANB. Jacobson's Wits drops perpendiculars to the functional occlusal plane (AO–BO), giving a direct jaw-base check independent of the cranial base.`
+      : `Holdaway showed that thick lips absorb tooth movement (~1:3 ratio) and mask underlying discrepancy, whereas thin lips follow incisor retraction nearly 1:1. If the nasolabial angle is already obtuse, excessive upper incisor retraction will flatten the profile.`,
   };
 
   return [q1, q2, q3];
