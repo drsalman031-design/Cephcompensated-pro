@@ -49,7 +49,13 @@ export function PgTeachingPanel({ values, diagnosis }: PgTeachingPanelProps) {
               ANB {values.anb}°
             </span>
           </div>
-          <ProffitEnvelopeSvg anb={values.anb} pathway={diagnosis.pathway} />
+          <ProffitEnvelopeSvg
+            anb={values.anb}
+            fma={values.fma}
+            deltaU1Mm={diagnosis.steinerStick.deltaU1Mm}
+            deltaL1Mm={diagnosis.steinerStick.deltaL1Mm}
+            pathway={diagnosis.pathway}
+          />
         </div>
 
         <div className="flex flex-col justify-between rounded-xl border border-teal-700/20 bg-teal-50/45 p-4">
@@ -108,42 +114,86 @@ export function PgTeachingPanel({ values, diagnosis }: PgTeachingPanelProps) {
 
 function ProffitEnvelopeSvg({
   anb,
+  fma,
+  deltaU1Mm,
+  deltaL1Mm,
   pathway,
 }: {
   anb: number;
+  fma: number;
+  deltaU1Mm: number;
+  deltaL1Mm: number;
   pathway: DiagnosticResult['pathway'];
 }) {
-  // Map ANB deviation from ideal (2°) onto concentric envelope radii
-  const dev = Math.min(9, Math.abs(anb - 2));
+  // Proffit 6th Ed. Envelope of Discrepancy:
+  //   1. Conventional Orthodontics (inner)
+  //   2. Skeletal Anchorage / TADs (expanded ortho camouflage)
+  //   3. Growth Modification (middle, growing patients)
+  //   4. Orthognathic Surgery (outer)
+  const anbDev = Math.abs(anb - 2);
+  const fmaDev = Math.max(0, fma - 31); // vertical excess pushes toward TADs/Surgery
+  const toothNeed = Math.max(Math.abs(deltaU1Mm), Math.abs(deltaL1Mm) * 1.4);
+  const severityScore = Math.min(10, anbDev * 0.95 + fmaDev * 0.35 + toothNeed * 0.25);
+
   const dir = anb >= 2 ? 1 : -1;
   const cx = 140;
   const cy = 78;
-  const dotX = cx + dir * (dev / 9) * 76;
-  const dotY = cy - (dev / 9) * 10;
+
+  // Map severityScore (0..10) to the 4 concentric radii:
+  //   0..2.8 -> Ortho Only (rx 34)
+  //   2.8..4.8 -> TADs / Skeletal Anchorage (rx 56)
+  //   4.8..6.8 -> Growth Mod (rx 82)
+  //   6.8..10 -> Orthognathic Surgery (rx 114)
+  const normR =
+    pathway === 'Pre-Surgical Decompensation + Orthognathic Surgery'
+      ? Math.max(88, Math.min(108, 82 + (severityScore - 6) * 6))
+      : severityScore <= 2.8
+      ? (severityScore / 2.8) * 30
+      : severityScore <= 4.8
+      ? 34 + ((severityScore - 2.8) / 2.0) * 20
+      : 58 + ((severityScore - 4.8) / 2.0) * 22;
+
+  const dotX = cx + dir * normR;
+  const dotY = cy - Math.min(26, fmaDev * 2.5 + (normR / 114) * 12);
 
   const zoneColor =
     pathway === 'Pre-Surgical Decompensation + Orthognathic Surgery'
       ? '#E11D48'
       : pathway === 'Growth Modification / Functional Therapy (if growing)'
       ? '#D97706'
+      : severityScore > 2.8
+      ? '#0284C7'
       : '#0F766E';
+
+  const envelopeVerdict =
+    pathway === 'Pre-Surgical Decompensation + Orthognathic Surgery'
+      ? `Outside camouflage & TAD limits (ANB ${anb}°, FMA ${fma}°): falls in Orthognathic Surgery envelope.`
+      : pathway === 'Growth Modification / Functional Therapy (if growing)'
+      ? `Moderate skeletal discrepancy (ANB ${anb}°): within Growth Modification envelope if growing.`
+      : severityScore > 2.8
+      ? `Borderline camouflage (U1 ${deltaU1Mm > 0 ? `+${deltaU1Mm}` : deltaU1Mm} mm, L1 ${deltaL1Mm > 0 ? `+${deltaL1Mm}` : deltaL1Mm} mm): Skeletal Anchorage (TADs) expands orthodontic limits.`
+      : `Mild discrepancy (ANB ${anb}°): comfortably within Conventional Orthodontics envelope.`;
 
   return (
     <div className="mt-2 space-y-2">
       <svg
-        viewBox="0 0 280 154"
+        viewBox="0 0 280 156"
         className="h-36 w-full"
         role="img"
         aria-label="Proffit Envelope of Discrepancy"
       >
         <defs>
           <radialGradient id="envOuter" cx="50%" cy="50%" r="55%">
-            <stop offset="0%" stopColor="#FFF1F2" stopOpacity="0.4" />
+            <stop offset="0%" stopColor="#FFF1F2" stopOpacity="0.35" />
             <stop offset="100%" stopColor="#FFE4E6" stopOpacity="0.85" />
           </radialGradient>
           <radialGradient id="envMid" cx="50%" cy="50%" r="55%">
-            <stop offset="0%" stopColor="#FFFBEB" stopOpacity="0.5" />
-            <stop offset="100%" stopColor="#FEF3C7" stopOpacity="0.9" />
+            <stop offset="0%" stopColor="#FFFBEB" stopOpacity="0.45" />
+            <stop offset="100%" stopColor="#FEF3C7" stopOpacity="0.85" />
+          </radialGradient>
+          <radialGradient id="envTad" cx="50%" cy="50%" r="55%">
+            <stop offset="0%" stopColor="#F0F9FF" stopOpacity="0.55" />
+            <stop offset="100%" stopColor="#E0F2FE" stopOpacity="0.9" />
           </radialGradient>
           <radialGradient id="envInner" cx="50%" cy="50%" r="55%">
             <stop offset="0%" stopColor="#F0FDFA" stopOpacity="0.8" />
@@ -152,61 +202,77 @@ function ProffitEnvelopeSvg({
         </defs>
 
         {/* Subtle axes */}
-        <line x1="22" y1={cy} x2="258" y2={cy} stroke="#E2E8F0" strokeWidth="1" strokeDasharray="3 3" />
-        <line x1={cx} y1="12" x2={cx} y2="144" stroke="#E2E8F0" strokeWidth="1" strokeDasharray="3 3" />
+        <line x1="18" y1={cy} x2="262" y2={cy} stroke="#E2E8F0" strokeWidth="1" strokeDasharray="3 3" />
+        <line x1={cx} y1="10" x2={cx} y2="144" stroke="#E2E8F0" strokeWidth="1" strokeDasharray="3 3" />
 
-        {/* Outer Ring: Orthognathic Surgery */}
+        {/* 4. Outer Ring: Orthognathic Surgery */}
         <ellipse
           cx={cx}
           cy={cy}
-          rx="114"
-          ry="64"
+          rx="116"
+          ry="66"
           fill="url(#envOuter)"
           stroke="#FDA4AF"
           strokeWidth="1.4"
           strokeDasharray="5 3"
         />
 
-        {/* Middle Ring: Growth Modification */}
+        {/* 3. Middle Ring: Growth Modification */}
         <ellipse
           cx={cx}
           cy={cy}
-          rx="78"
-          ry="44"
+          rx="84"
+          ry="48"
           fill="url(#envMid)"
           stroke="#FBBF24"
-          strokeWidth="1.4"
+          strokeWidth="1.3"
         />
 
-        {/* Inner Ring: Orthodontic Camouflage */}
+        {/* 2. Expanded Ring: Skeletal Anchorage (TADs) */}
         <ellipse
           cx={cx}
           cy={cy}
-          rx="42"
-          ry="24"
+          rx="58"
+          ry="34"
+          fill="url(#envTad)"
+          stroke="#38BDF8"
+          strokeWidth="1.4"
+          strokeDasharray="3 2"
+        />
+
+        {/* 1. Inner Ring: Conventional Orthodontics */}
+        <ellipse
+          cx={cx}
+          cy={cy}
+          rx="34"
+          ry="20"
           fill="url(#envInner)"
           stroke="#2DD4BF"
-          strokeWidth="1.6"
+          strokeWidth="1.5"
         />
 
         {/* Soft halo + Patient Marker */}
-        <circle cx={dotX} cy={dotY} r="10" fill={zoneColor} fillOpacity="0.18" />
+        <circle cx={dotX} cy={dotY} r="10" fill={zoneColor} fillOpacity="0.2" />
         <circle cx={dotX} cy={dotY} r="5.5" fill={zoneColor} stroke="#FFFFFF" strokeWidth="2" />
 
         {/* Axis labels */}
-        <text x="20" y="148" className="fill-slate-400 font-mono text-[8.5px] font-medium">
+        <text x="16" y="150" className="fill-slate-400 font-mono text-[8.5px] font-medium">
           Class III (−)
         </text>
-        <text x="260" y="148" textAnchor="end" className="fill-slate-400 font-mono text-[8.5px] font-medium">
+        <text x="264" y="150" textAnchor="end" className="fill-slate-400 font-mono text-[8.5px] font-medium">
           Class II (+)
         </text>
       </svg>
 
-      {/* Clean non-overlapping legend pills */}
+      {/* Clean non-overlapping 4-ring legend pills */}
       <div className="flex flex-wrap items-center justify-center gap-1.5 text-[10px] font-semibold">
         <span className="inline-flex items-center gap-1 rounded-full border border-teal-200 bg-teal-50 px-2 py-0.5 text-teal-800">
           <span className="h-2 w-2 rounded-full bg-[#0F766E]" />
           Ortho Only
+        </span>
+        <span className="inline-flex items-center gap-1 rounded-full border border-sky-200 bg-sky-50 px-2 py-0.5 text-sky-800">
+          <span className="h-2 w-2 rounded-full bg-[#0284C7]" />
+          TADs / Skeletal Anch.
         </span>
         <span className="inline-flex items-center gap-1 rounded-full border border-amber-200 bg-amber-50 px-2 py-0.5 text-amber-800">
           <span className="h-2 w-2 rounded-full bg-[#D97706]" />
@@ -217,6 +283,10 @@ function ProffitEnvelopeSvg({
           Surgery
         </span>
       </div>
+
+      <p className="rounded-lg border border-slate-200/80 bg-white px-2.5 py-1.5 text-[11px] leading-snug text-slate-700">
+        {envelopeVerdict}
+      </p>
     </div>
   );
 }
