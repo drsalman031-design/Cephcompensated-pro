@@ -105,8 +105,10 @@ export function LeftInputPanel({
       <div className="space-y-3 border-b border-slate-100 pb-4">
         <div className="flex flex-wrap items-center justify-between gap-2">
           <div>
-            <h2 className="text-base font-bold tracking-tight text-slate-900">Enter values</h2>
-            <p className="mt-0.5 text-[11px] text-slate-500">
+            <h2 className="inline-block rounded-lg bg-teal-50 px-2.5 py-1 text-base font-extrabold tracking-tight text-[#0F766E] ring-1 ring-teal-700/15">
+              Enter values
+            </h2>
+            <p className="mt-1 text-[11px] text-slate-500">
               Type the main numbers or pick a sample case. Decimals such as 4.5 are welcome.
             </p>
           </div>

@@ -88,8 +88,10 @@ export function TweedBjorkPanel({ values, diagnosis }: TweedBjorkPanelProps) {
       className="print-panel-full rounded-2xl border border-slate-200/80 bg-white p-5 shadow-[0_2px_12px_-2px_rgba(15,23,42,0.05)] sm:p-6 space-y-5"
     >
       <div>
-        <h2 className="text-sm font-bold text-slate-900 sm:text-base">Tweed and Björk</h2>
-        <p className="mt-1 text-xs text-slate-600">
+        <h2 className="inline-block rounded-lg bg-amber-50 px-2.5 py-1 text-sm font-extrabold tracking-tight text-amber-900 ring-1 ring-amber-700/15 sm:text-base">
+          Tweed Triangle &amp; Björk Growth Polygon
+        </h2>
+        <p className="mt-1.5 text-xs text-slate-600">
           Tweed checks the lower front tooth. Björk says whether the chin is growing forward or downward.
         </p>
       </div>

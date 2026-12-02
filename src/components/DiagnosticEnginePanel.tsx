@@ -76,8 +76,10 @@ export function DiagnosticEnginePanel({
       {/* 3. Detailed Point-Wise Compensation Inference */}
       <div className="space-y-5 border-t border-slate-100 pt-5">
         <div>
-          <h3 className="text-sm font-bold text-slate-900">What is compensating?</h3>
-          <p className="text-[11px] text-slate-500">
+          <h3 className="inline-block rounded-lg bg-teal-50 px-2.5 py-1 text-sm font-extrabold tracking-tight text-[#0F766E] ring-1 ring-teal-700/15">
+            What is compensating?
+          </h3>
+          <p className="mt-1 text-[11px] text-slate-500">
             Full point-wise breakdown of skeletal, dental, and soft tissue compensation.
           </p>
         </div>

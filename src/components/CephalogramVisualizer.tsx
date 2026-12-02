@@ -343,10 +343,10 @@ export function CephalogramVisualizer({
       {/* Top Visualizer Toolbar */}
       <div className="flex flex-wrap items-center justify-between gap-2.5 border-b border-slate-200/80 bg-gradient-to-r from-slate-50/90 to-white px-4 py-3 sm:px-5">
         <div>
-          <h2 className="text-sm font-bold text-slate-900">
+          <h2 className="inline-block rounded-lg bg-teal-50 px-2.5 py-1 text-sm font-extrabold tracking-tight text-[#0F766E] ring-1 ring-teal-700/15 sm:text-base">
             Interactive Lateral Cephalogram Tracing
           </h2>
-          <p className="no-print text-[11px] text-slate-500">
+          <p className="no-print mt-1 text-[11px] text-slate-500">
             Drag the chin forward, back, up, or down. The front teeth show the bite.
           </p>
         </div>

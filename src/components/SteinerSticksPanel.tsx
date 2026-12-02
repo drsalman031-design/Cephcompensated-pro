@@ -34,8 +34,10 @@ export function SteinerSticksPanel({ steiner }: SteinerSticksPanelProps) {
     >
       <div className="flex flex-wrap items-start justify-between gap-3 border-b border-slate-100 pb-4">
         <div>
-          <h2 className="text-sm font-bold text-slate-900 sm:text-base">Steiner stick</h2>
-          <p className="mt-1 max-w-xl text-xs leading-relaxed text-slate-600">
+          <h2 className="inline-block rounded-lg bg-sky-50 px-2.5 py-1 text-sm font-extrabold tracking-tight text-sky-900 ring-1 ring-sky-700/15 sm:text-base">
+            Steiner Stick &amp; Planned Incisor Position
+          </h2>
+          <p className="mt-1.5 max-w-xl text-xs leading-relaxed text-slate-600">
             Each front tooth has two numbers. They are not one value. Millimetres say how far
             forward the tooth sits. Degrees say how much it is tipped. A decimal such as 4.5 mm
             is simply four and a half millimetres.

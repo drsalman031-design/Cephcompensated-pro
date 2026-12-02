@@ -25,10 +25,10 @@ export function PgTeachingPanel({ values, diagnosis }: PgTeachingPanelProps) {
             <GraduationCap className="h-4 w-4" aria-hidden="true" />
           </div>
           <div>
-            <h2 className="text-sm font-bold text-slate-900 sm:text-base">
+            <h2 className="inline-block rounded-lg bg-indigo-50 px-2.5 py-1 text-sm font-extrabold tracking-tight text-indigo-900 ring-1 ring-indigo-700/15 sm:text-base">
               MDS PG Viva &amp; Chairside Case Presentation
             </h2>
-            <p className="mt-0.5 text-[11px] text-slate-500">
+            <p className="mt-1 text-[11px] text-slate-500">
               Proffit&apos;s Envelope of Discrepancy, point-wise case summary, and simple exam viva questions.
             </p>
           </div>
