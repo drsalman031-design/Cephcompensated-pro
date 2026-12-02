@@ -551,17 +551,51 @@ export function CephalogramVisualizer({
                 y1={geo.N.y}
                 x2={geo.A.x}
                 y2={geo.A.y}
-                stroke="#CBD5E1"
-                strokeWidth="1"
+                stroke={selectedStructure === 'maxilla' ? '#0F766E' : '#CBD5E1'}
+                strokeWidth={selectedStructure === 'maxilla' ? '1.6' : '1'}
               />
               <line
                 x1={geo.N.x}
                 y1={geo.N.y}
                 x2={geo.B.x}
                 y2={geo.B.y}
-                stroke="#CBD5E1"
-                strokeWidth="1"
+                stroke={selectedStructure === 'mandible' ? '#0284C7' : '#CBD5E1'}
+                strokeWidth={selectedStructure === 'mandible' ? '1.6' : '1'}
               />
+
+              {/* Live Angle Arc when structure is selected */}
+              {selectedStructure === 'maxilla' && (
+                <g>
+                  <circle cx={geo.N.x} cy={geo.N.y} r="22" fill="none" stroke="#0F766E" strokeWidth="1.5" strokeDasharray="3 2" />
+                  <text x={geo.N.x - 28} y={geo.N.y + 24} className="fill-teal-700 font-mono text-[9.5px] font-bold">
+                    SNA {effectiveValues.sna}°
+                  </text>
+                </g>
+              )}
+              {selectedStructure === 'mandible' && (
+                <g>
+                  <circle cx={geo.N.x} cy={geo.N.y} r="28" fill="none" stroke="#0284C7" strokeWidth="1.5" strokeDasharray="3 2" />
+                  <text x={geo.N.x - 34} y={geo.N.y + 34} className="fill-sky-700 font-mono text-[9.5px] font-bold">
+                    SNB {effectiveValues.snb}° · FMA {effectiveValues.fma}°
+                  </text>
+                </g>
+              )}
+              {selectedStructure === 'upperIncisor' && (
+                <g>
+                  <circle cx={geo.u1SnCross.x} cy={geo.u1SnCross.y} r="16" fill="none" stroke="#0F766E" strokeWidth="1.5" strokeDasharray="3 2" />
+                  <text x={geo.u1SnCross.x - 10} y={geo.u1SnCross.y + 24} className="fill-teal-700 font-mono text-[9.5px] font-bold">
+                    U1–SN {effectiveValues.u1Sn}°
+                  </text>
+                </g>
+              )}
+              {selectedStructure === 'lowerIncisor' && (
+                <g>
+                  <circle cx={geo.l1MpCross.x} cy={geo.l1MpCross.y} r="15" fill="none" stroke="#D97706" strokeWidth="1.5" strokeDasharray="3 2" />
+                  <text x={geo.l1MpCross.x - 26} y={geo.l1MpCross.y - 14} className="fill-amber-700 font-mono text-[9.5px] font-bold">
+                    IMPA {effectiveValues.impa}°
+                  </text>
+                </g>
+              )}
             </g>
           )}
 

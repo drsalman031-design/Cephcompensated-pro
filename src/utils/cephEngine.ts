@@ -39,6 +39,10 @@ export const CLASS_I_NORM: CephValues = {
   lLipE: -1,
   softTissueConvexity: 12,
   uLipThickness: 15,
+  nPerpA: 0,
+  nPerpPog: -2,
+  holdawayH: 10,
+  facialAxis: 90,
 };
 
 export const PRESET_CASES: PresetCase[] = [
@@ -78,6 +82,10 @@ export const PRESET_CASES: PresetCase[] = [
       lLipE: -1,
       softTissueConvexity: 17,
       uLipThickness: 17,
+      nPerpA: 1.5,
+      nPerpPog: -7,
+      holdawayH: 15,
+      facialAxis: 92,
     },
   },
   {
@@ -109,6 +117,10 @@ export const PRESET_CASES: PresetCase[] = [
       lLipE: 1,
       softTissueConvexity: 3,
       uLipThickness: 16,
+      nPerpA: -3.5,
+      nPerpPog: 5.5,
+      holdawayH: 5,
+      facialAxis: 91,
     },
   },
   {
@@ -140,6 +152,10 @@ export const PRESET_CASES: PresetCase[] = [
       lLipE: 3.5,
       softTissueConvexity: 15,
       uLipThickness: 14,
+      nPerpA: 1,
+      nPerpPog: -2.5,
+      holdawayH: 17,
+      facialAxis: 89,
     },
   },
   {
@@ -171,6 +187,10 @@ export const PRESET_CASES: PresetCase[] = [
       lLipE: 2,
       softTissueConvexity: 20,
       uLipThickness: 13,
+      nPerpA: 0,
+      nPerpPog: -10,
+      holdawayH: 18,
+      facialAxis: 82,
     },
   },
 ];
@@ -544,6 +564,70 @@ export const PARAMETER_META: ParameterMeta[] = [
     normalText: 'Average Upper Lip',
     highText: 'Thick Upper Lip',
   },
+  {
+    key: 'nPerpA',
+    label: 'McNamara N⊥ to Point A',
+    shortLabel: 'N⊥–A',
+    unit: 'mm',
+    normText: '0 ± 2 mm',
+    normMean: 0,
+    normSd: 2,
+    min: -10,
+    max: 10,
+    step: 0.5,
+    group: 'Skeletal',
+    lowText: 'Maxillary Deficiency (McNamara)',
+    normalText: 'Normal Maxilla (McNamara)',
+    highText: 'Maxillary Protrusion (McNamara)',
+  },
+  {
+    key: 'nPerpPog',
+    label: 'McNamara N⊥ to Pogonion',
+    shortLabel: 'N⊥–Pog',
+    unit: 'mm',
+    normText: '-2 ± 2 mm',
+    normMean: -2,
+    normSd: 2,
+    min: -18,
+    max: 12,
+    step: 0.5,
+    group: 'Skeletal',
+    lowText: 'Mandibular Retrusion (McNamara)',
+    normalText: 'Normal Chin (McNamara)',
+    highText: 'Mandibular Protrusion (McNamara)',
+  },
+  {
+    key: 'holdawayH',
+    label: 'Holdaway H-Angle',
+    shortLabel: 'H-Angle',
+    unit: '°',
+    normText: '10° ± 3°',
+    normMean: 10,
+    normSd: 3,
+    min: 0,
+    max: 26,
+    step: 0.5,
+    group: 'Soft Tissue',
+    lowText: 'Flat / Concave Soft Tissue',
+    normalText: 'Balanced Holdaway Harmony',
+    highText: 'Convex / Protrusive Lip Profile',
+  },
+  {
+    key: 'facialAxis',
+    label: 'Ricketts Facial Axis (Ba–N to Pt–Gn)',
+    shortLabel: 'Facial Axis',
+    unit: '°',
+    normText: '90° ± 3°',
+    normMean: 90,
+    normSd: 3,
+    min: 75,
+    max: 105,
+    step: 0.5,
+    group: 'Skeletal',
+    lowText: 'Dolichofacial (Vertical Growth)',
+    normalText: 'Mesofacial (Balanced)',
+    highText: 'Brachyfacial (Horizontal Growth)',
+  },
 ];
 
 export const PARAM_META_MAP: Record<CephParamKey, ParameterMeta> = PARAMETER_META.reduce(
@@ -599,6 +683,10 @@ export function analyzeCephalometrics(
   const betaAngleEstimate = round1(
     clamp(31 - (v.anb - 2) * 1.15 - v.wits * 0.4, 15, 48)
   );
+  // Freeman's Corrected ANB: adjusts for abnormal SNA (> or < 82°)
+  const correctedAnb = round1(v.anb - (v.sna - 82) * 0.5);
+  const facialType: DiagnosticResult['facialType'] =
+    v.facialAxis > 93 ? 'Brachyfacial' : v.facialAxis < 87 ? 'Dolichofacial' : 'Mesofacial';
 
   // 1. Sagittal Skeletal Classification (combining ANB + Wits)
   const anbOffset = v.anb - 2; // 0 is ideal
@@ -1159,6 +1247,8 @@ export function analyzeCephalometrics(
     tweedAssessment,
     jarabakRatioPct,
     betaAngleEstimate,
+    correctedAnb,
+    facialType,
     witsAnbConsistent,
     witsAnbMessage,
     pathway,
@@ -1239,10 +1329,16 @@ function buildCompensationInference(
 
   const skeletalToSkeletal: PointWiseItem[] = [];
 
-  // 1A. Sagittal Maxilla vs Mandible (ANB & Wits)
+  // 1A. Sagittal Maxilla vs Mandible (ANB & Wits & McNamara)
+  const freemanAnb = round1(v.anb - (v.sna - 82) * 0.5);
+  const freemanNote =
+    Math.abs(v.sna - 82) >= 2.5
+      ? ` Freeman's Corrected ANB is ${freemanAnb}° (adjusting for SNA ${v.sna}°).`
+      : '';
+  const mcnamaraNote = ` McNamara N⊥–A (${v.nPerpA} mm) and N⊥–Pog (${v.nPerpPog} mm) assess jaw AP position independent of S–N.`;
   const witsNote = !ctx.witsAnbConsistent
-    ? ` However, ANB (${v.anb}°) and Wits (${v.wits} mm) diverge: per Jacobson's Wits principle, anterior cranial base inclination (S–N tilt), Nasion AP position, or occlusal plane cant is geometrically distorting ANB relative to the true AO–BO jaw base relationship.`
-    : ` Both ANB (${v.anb}°) and Jacobson's Wits (${v.wits > 0 ? `+${v.wits}` : v.wits} mm) corroborate this sagittal jaw base relationship independent of S–N plane inclination.`;
+    ? ` However, ANB (${v.anb}°) and Wits (${v.wits} mm) diverge: per Jacobson's Wits principle, anterior cranial base inclination (S–N tilt), Nasion AP position, or occlusal plane cant is geometrically distorting ANB relative to the true AO–BO jaw base relationship.${freemanNote}${mcnamaraNote}`
+    : ` Both ANB (${v.anb}°) and Jacobson's Wits (${v.wits > 0 ? `+${v.wits}` : v.wits} mm) corroborate this sagittal jaw base relationship independent of S–N plane inclination.${freemanNote}${mcnamaraNote}`;
 
   if (ctx.skeletalClass === 'Class II') {
     skeletalToSkeletal.push({

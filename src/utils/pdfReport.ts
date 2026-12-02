@@ -459,7 +459,7 @@ export async function exportCephPdfReport(
   const bjork = diagnosis.compensationInference;
   const bjorkLine = doc.splitTextToSize(
     pdfSafe(
-      `Bjork: Saddle ${values.saddleAngle}°, Articular ${values.articularAngle}°, Gonial ${values.gonialAngle}°, sum ${bjork.bjorkSum}° (usual 396° ± 6°) | Jarabak PFH/AFH: ${diagnosis.jarabakRatioPct}% | Beta Angle: ~${diagnosis.betaAngleEstimate}°. ${bjork.bjorkVerdict}`
+      `Bjork: Saddle ${values.saddleAngle}°, Articular ${values.articularAngle}°, Gonial ${values.gonialAngle}°, sum ${bjork.bjorkSum}° (usual 396° ± 6°) | Jarabak PFH/AFH: ${diagnosis.jarabakRatioPct}% | Ricketts: ${diagnosis.facialType} (${values.facialAxis}°) | Beta: ~${diagnosis.betaAngleEstimate}° | Corrected ANB: ${diagnosis.correctedAnb}° | H-Angle: ${values.holdawayH}°. ${bjork.bjorkVerdict}`
     ),
     contentWidth - 4
   );

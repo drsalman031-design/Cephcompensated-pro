@@ -27,6 +27,10 @@ const MORE_KEYS: CephParamKey[] = [
   'articularAngle',
   'gonialAngle',
   'mandibularLength',
+  'nPerpA',
+  'nPerpPog',
+  'facialAxis',
+  'holdawayH',
   'softTissueConvexity',
   'uLipThickness',
 ];
@@ -55,6 +59,10 @@ const SIMPLE_LABELS: Record<CephParamKey, string> = {
   lLipE: 'Lower lip to E-line',
   softTissueConvexity: 'Profile convexity',
   uLipThickness: 'Upper lip thickness',
+  nPerpA: 'McNamara N⊥–A',
+  nPerpPog: 'McNamara N⊥–Pog',
+  holdawayH: 'Holdaway H-Angle',
+  facialAxis: 'Ricketts Facial Axis',
 };
 
 export function LeftInputPanel({
@@ -277,7 +285,7 @@ export function LeftInputPanel({
       <FieldGroup
         id="input-extra"
         title="Extra measurements"
-        hint="IMPA, U1–SN, Jarabak, lip thickness"
+        hint="IMPA, U1–SN, Jarabak, McNamara, Ricketts, Holdaway H"
       >
         {MORE_KEYS.map((key) => (
           <SingleRow

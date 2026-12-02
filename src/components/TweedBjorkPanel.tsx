@@ -137,7 +137,7 @@ export function TweedBjorkPanel({ values, diagnosis }: TweedBjorkPanelProps) {
               <span className="ml-2 text-[11px] font-medium text-slate-500">usual 396° ± 6°</span>
             </p>
             <span className="rounded bg-slate-100 px-2 py-0.5 font-mono text-[11px] font-semibold text-slate-700">
-              Jarabak {showNum(diagnosis.jarabakRatioPct)}% (62–65%)
+              Jarabak {showNum(diagnosis.jarabakRatioPct)}% · {diagnosis.facialType} ({values.facialAxis}°)
             </span>
           </div>
           <table className="mt-3 w-full text-left text-xs">

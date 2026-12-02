@@ -22,6 +22,10 @@ export interface CephValues {
   lLipE: number;
   softTissueConvexity: number;
   uLipThickness: number;
+  nPerpA: number;
+  nPerpPog: number;
+  holdawayH: number;
+  facialAxis: number;
 }
 
 export type CephParamKey = keyof CephValues;
@@ -172,6 +176,8 @@ export interface DiagnosticResult {
   tweedAssessment: string;
   jarabakRatioPct: number;
   betaAngleEstimate: number;
+  correctedAnb: number;
+  facialType: 'Brachyfacial' | 'Mesofacial' | 'Dolichofacial';
   witsAnbConsistent: boolean;
   witsAnbMessage: string;
   pathway:

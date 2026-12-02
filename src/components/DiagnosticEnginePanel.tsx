@@ -38,7 +38,9 @@ export function DiagnosticEnginePanel({
           <h2 className="text-xl font-bold tracking-tight text-slate-900 sm:text-2xl text-balance">
             {diagnosis.primaryBannerTitle}
           </h2>
-          <p className="text-xs text-slate-600">{diagnosis.skeletalDriver}</p>
+          <p className="text-xs text-slate-600">
+            {diagnosis.skeletalDriver} · {diagnosis.facialType} (Facial Axis {values.facialAxis}°) · Corrected ANB {diagnosis.correctedAnb}° · H-Angle {values.holdawayH}°
+          </p>
         </div>
 
         <div
