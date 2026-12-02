@@ -91,7 +91,7 @@ export default function App() {
   };
 
   return (
-    <div className="flex min-h-screen w-full flex-col overflow-x-hidden bg-[#F4F7FA] text-[#1E293B]">
+    <div className="flex min-h-screen w-full flex-col overflow-x-hidden bg-transparent text-[#1E293B]">
       <HeaderBar
         onDownloadPdf={handleDownloadPdf}
         isExportingPdf={isExportingPdf}

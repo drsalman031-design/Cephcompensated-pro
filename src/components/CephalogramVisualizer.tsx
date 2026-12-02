@@ -337,10 +337,10 @@ export function CephalogramVisualizer({
   return (
     <section
       aria-label="Interactive Lateral Cephalogram Tracing"
-      className="print-panel-full relative overflow-hidden rounded-xl border border-slate-200/90 bg-white shadow-[0_1px_2px_rgba(15,23,42,0.03)]"
+      className="print-panel-full relative overflow-hidden rounded-2xl border border-slate-200/80 bg-white shadow-[0_2px_12px_-2px_rgba(15,23,42,0.05)]"
     >
       {/* Top Visualizer Toolbar */}
-      <div className="flex flex-wrap items-center justify-between gap-2.5 border-b border-slate-200/80 bg-slate-50/75 px-4 py-3 sm:px-5">
+      <div className="flex flex-wrap items-center justify-between gap-2.5 border-b border-slate-200/80 bg-gradient-to-r from-slate-50/90 to-white px-4 py-3 sm:px-5">
         <div>
           <h2 className="text-sm font-bold text-slate-900">
             Interactive Lateral Cephalogram Tracing

@@ -92,7 +92,7 @@ export function LeftInputPanel({
   return (
     <section
       aria-label="Enter cephalometric values"
-      className="no-print flex flex-col gap-4 rounded-xl border border-slate-200/90 bg-white p-4 shadow-[0_1px_2px_rgba(15,23,42,0.03)] sm:p-5"
+      className="no-print flex flex-col gap-4 rounded-2xl border border-slate-200/80 bg-white p-4 shadow-[0_2px_12px_-2px_rgba(15,23,42,0.05)] sm:p-5"
     >
       <div className="space-y-3 border-b border-slate-100 pb-4">
         <div className="flex flex-wrap items-center justify-between gap-2">
@@ -282,8 +282,8 @@ function FieldGroup({
   children: React.ReactNode;
 }) {
   return (
-    <div className="overflow-hidden rounded-lg border border-slate-200">
-      <div className="flex flex-wrap items-center justify-between gap-2 border-b border-slate-200 bg-slate-50 px-3.5 py-2.5">
+    <div className="overflow-hidden rounded-xl border border-slate-200/90 bg-white">
+      <div className="flex flex-wrap items-center justify-between gap-2 border-b border-slate-200/80 bg-gradient-to-r from-slate-50 to-slate-100/60 px-3.5 py-2.5">
         <div>
           <h3 className="text-xs font-bold text-slate-900">{title}</h3>
           {hint && <p className="mt-0.5 text-[11px] leading-snug text-slate-500">{hint}</p>}

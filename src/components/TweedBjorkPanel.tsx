@@ -85,7 +85,7 @@ export function TweedBjorkPanel({ values, diagnosis }: TweedBjorkPanelProps) {
   return (
     <section
       aria-label="Tweed triangle and Bjork growth"
-      className="print-panel-full rounded-xl border border-slate-200/90 bg-white p-5 shadow-[0_1px_2px_rgba(15,23,42,0.03)] sm:p-6 space-y-5"
+      className="print-panel-full rounded-2xl border border-slate-200/80 bg-white p-5 shadow-[0_2px_12px_-2px_rgba(15,23,42,0.05)] sm:p-6 space-y-5"
     >
       <div>
         <h2 className="text-sm font-bold text-slate-900 sm:text-base">Tweed and Björk</h2>
