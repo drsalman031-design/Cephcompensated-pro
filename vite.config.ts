@@ -35,7 +35,7 @@ export default defineConfig(() => {
       },
     },
     server: {
-      host: '0.0.0.0',
+      host: '::',
       port: 43123,
       strictPort: true,
       // Cursor opens this app through a preview host. Without this, Vite

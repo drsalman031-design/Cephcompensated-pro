@@ -2,14 +2,16 @@
 
 A chairside cephalometric screen for skeletal class, dental compensation, and Steiner’s planned incisor position.
 
-## Run it
+Open the app: https://drsalman031-design.github.io/Cephcompensated-pro/
+
+## Run it locally
 
 ```bash
 npm install --legacy-peer-deps
 npm run dev
 ```
 
-Open http://127.0.0.1:43123
+The dev server listens on port 43123.
 
 ## Entering values
 
