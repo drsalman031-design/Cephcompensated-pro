@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
-import { Eye, EyeOff, Minus, Plus, RotateCcw, SlidersHorizontal, Sparkles, X } from 'lucide-react';
+import { Eye, EyeOff, Minus, Moon, Plus, RotateCcw, SlidersHorizontal, Sparkles, Sun, X } from 'lucide-react';
 import { AnatomicalStructure, CephParamKey, CephValues } from '../types/ceph';
 import { SurgicalVtoPdfData } from '../utils/pdfReport';
 import {
@@ -71,6 +71,7 @@ export function CephalogramVisualizer({
   const [showELine, setShowELine] = useState(true);
   const [showLandmarks, setShowLandmarks] = useState(true);
   const [showAxes, setShowAxes] = useState(true);
+  const [xrayDark, setXrayDark] = useState(false);
   const [maxillaVerticalMm, setMaxillaVerticalMm] = useState(0);
   const [vtoPlan, setVtoPlan] = useState<SurgicalVtoPlan>(DEFAULT_SURGICAL_VTO);
   const jawDrag = useRef<{
@@ -373,6 +374,18 @@ export function CephalogramVisualizer({
           />
           <button
             type="button"
+            onClick={() => setXrayDark((d) => !d)}
+            className={`inline-flex items-center gap-1 rounded-md border px-2 py-1 text-[11px] font-semibold transition-colors cursor-pointer ${
+              xrayDark
+                ? 'border-slate-700 bg-slate-900 text-cyan-300 shadow-xs'
+                : 'border-slate-200 bg-white text-slate-700 hover:bg-slate-100'
+            }`}
+          >
+            {xrayDark ? <Sun className="h-3 w-3" aria-hidden="true" /> : <Moon className="h-3 w-3" aria-hidden="true" />}
+            X-Ray Dark
+          </button>
+          <button
+            type="button"
             onClick={() => setVtoPlan((p) => ({ ...p, enabled: !p.enabled }))}
             className={`inline-flex items-center gap-1 rounded-md border px-2 py-1 text-[11px] font-semibold transition-colors cursor-pointer ${
               vtoPlan.enabled
@@ -387,7 +400,7 @@ export function CephalogramVisualizer({
       </div>
 
       {/* SVG Tracing Stage */}
-      <div className="relative bg-[#FBFDFF] px-3 py-3">
+      <div className={`relative px-3 py-3 transition-colors ${xrayDark ? 'bg-[#0B1120]' : 'bg-[#FBFDFF]'}`}>
         <svg
           id="ceph-tracing-svg"
           xmlns="http://www.w3.org/2000/svg"
@@ -401,12 +414,13 @@ export function CephalogramVisualizer({
               <path
                 d="M 28 0 L 0 0 0 28"
                 fill="none"
-                stroke="#F1F5F9"
+                stroke={xrayDark ? '#1E293B' : '#F1F5F9'}
                 strokeWidth="1"
               />
             </pattern>
           </defs>
 
+          <rect width="560" height="470" fill={xrayDark ? '#0B1120' : '#FBFDFF'} />
           <rect width="560" height="470" fill="url(#cephGrid)" />
 
           {/* Cranial Vault & Nasal Bone */}

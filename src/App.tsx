@@ -32,6 +32,7 @@ export default function App() {
     age: '',
   });
   const [normSet, setNormSet] = useState<NormSet>('caucasian');
+  const [activeTab, setActiveTab] = useState<'diagnosis' | 'steiner' | 'tweed' | 'viva'>('diagnosis');
 
   const ageYears = useMemo(() => {
     const match = patientInfo.age.match(/\d+(?:\.\d+)?/);
@@ -114,10 +115,36 @@ export default function App() {
         </div>
       </div>
 
-      <main className="mx-auto w-full max-w-[1600px] flex-1 px-4 py-6 sm:px-6">
+      <main className="mx-auto w-full max-w-[1600px] flex-1 px-4 py-5 sm:px-6">
+        {/* Top Live Diagnosis Summary Strip */}
+        <div className="no-print mb-5 flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-slate-200/80 bg-white/95 px-4 py-3 shadow-[0_2px_10px_-2px_rgba(15,23,42,0.05)] backdrop-blur-sm">
+          <div className="flex flex-wrap items-center gap-2.5">
+            <span className="inline-flex items-center gap-1.5 rounded-full bg-[#0F766E] px-3 py-1 text-xs font-bold text-white shadow-2xs">
+              {diagnosis.primaryBannerTitle}
+            </span>
+            <span className="rounded-full border border-indigo-200 bg-indigo-50 px-2.5 py-1 text-[11px] font-semibold text-indigo-800">
+              {diagnosis.pathway}
+            </span>
+          </div>
+          <div className="flex flex-wrap items-center gap-2 font-mono text-[11px] font-semibold tabular-nums">
+            <span className="rounded-lg border border-indigo-200/80 bg-indigo-50/70 px-2.5 py-1 text-indigo-900">
+              Skeletal {diagnosis.skeletalCompensationIndex}%
+            </span>
+            <span className="rounded-lg border border-teal-200/80 bg-teal-50/70 px-2.5 py-1 text-teal-900">
+              Dental {diagnosis.dentalCompensationIndex}%
+            </span>
+            <span className="rounded-lg border border-sky-200/80 bg-sky-50/70 px-2.5 py-1 text-sky-900">
+              Soft Tissue {diagnosis.softTissueMaskingIndex}%
+            </span>
+            <span className="rounded-lg border border-slate-200 bg-slate-50 px-2.5 py-1 text-slate-700">
+              FMIA {diagnosis.fmia}°
+            </span>
+          </div>
+        </div>
+
         <div className="print-grid-reset grid grid-cols-1 gap-6 lg:grid-cols-[minmax(0,44fr)_minmax(0,56fr)] lg:items-start">
-          {/* Left Panel (44% track on desktop) */}
-          <div className="min-w-0">
+          {/* Left Panel (44% track on desktop, sticky & independently scrollable) */}
+          <div className="min-w-0 lg:sticky lg:top-20 lg:max-h-[calc(100vh-6rem)] lg:overflow-y-auto lg:pr-1">
             <LeftInputPanel
               values={values}
               autoLinkAnb={autoLinkAnb}
@@ -133,7 +160,7 @@ export default function App() {
           </div>
 
           {/* Right Panel (56% track on desktop) */}
-          <div className="min-w-0 flex flex-col gap-6">
+          <div className="min-w-0 flex flex-col gap-5">
             <CephalogramVisualizer
               values={values}
               selectedStructure={selectedStructure}
@@ -142,13 +169,49 @@ export default function App() {
               onSurgicalVtoChange={setSurgicalVtoData}
             />
 
-            <SteinerSticksPanel steiner={diagnosis.steinerStick} />
+            {/* Tabbed Analysis Switcher */}
+            <div className="no-print grid grid-cols-2 gap-1.5 rounded-2xl border border-slate-200/80 bg-white p-1.5 shadow-[0_2px_10px_-2px_rgba(15,23,42,0.04)] sm:grid-cols-4">
+              {(
+                [
+                  { id: 'diagnosis', label: '1. Diagnosis & Plan' },
+                  { id: 'steiner', label: '2. Steiner Stick' },
+                  { id: 'tweed', label: '3. Tweed & Björk' },
+                  { id: 'viva', label: '4. PG Viva & Envelope' },
+                ] as const
+              ).map((tab) => {
+                const isActive = activeTab === tab.id;
+                return (
+                  <button
+                    key={tab.id}
+                    type="button"
+                    onClick={() => setActiveTab(tab.id)}
+                    className={`rounded-xl px-3 py-2 text-center text-xs font-bold transition-all cursor-pointer ${
+                      isActive
+                        ? 'bg-gradient-to-r from-[#117F73] to-[#0F766E] text-white shadow-xs'
+                        : 'text-slate-600 hover:bg-slate-100 hover:text-slate-900'
+                    }`}
+                  >
+                    {tab.label}
+                  </button>
+                );
+              })}
+            </div>
 
-            <TweedBjorkPanel values={values} diagnosis={diagnosis} />
+            <div className={activeTab === 'diagnosis' ? 'block' : 'hidden print:block'}>
+              <DiagnosticEnginePanel values={values} diagnosis={diagnosis} />
+            </div>
 
-            <DiagnosticEnginePanel values={values} diagnosis={diagnosis} />
+            <div className={activeTab === 'steiner' ? 'block' : 'hidden print:block'}>
+              <SteinerSticksPanel steiner={diagnosis.steinerStick} />
+            </div>
 
-            <PgTeachingPanel values={values} diagnosis={diagnosis} />
+            <div className={activeTab === 'tweed' ? 'block' : 'hidden print:block'}>
+              <TweedBjorkPanel values={values} diagnosis={diagnosis} />
+            </div>
+
+            <div className={activeTab === 'viva' ? 'block' : 'hidden print:block'}>
+              <PgTeachingPanel values={values} diagnosis={diagnosis} />
+            </div>
           </div>
         </div>
       </main>

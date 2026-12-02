@@ -167,7 +167,7 @@ export function LeftInputPanel({
                 onClick={() => onApplyPreset(preset)}
                 className={`rounded-md px-2.5 py-1.5 text-center text-[11px] font-medium cursor-pointer ${
                   isActive
-                    ? 'bg-white font-semibold text-[#0F766E] shadow-xs'
+                    ? 'bg-white font-semibold text-[#0F766E] shadow-xs ring-1 ring-teal-700/15'
                     : 'text-slate-600 hover:bg-white/50 hover:text-slate-900'
                 }`}
               >
@@ -176,9 +176,33 @@ export function LeftInputPanel({
             );
           })}
         </div>
+
+        <div className="flex flex-wrap items-center gap-1.5 pt-1">
+          <span className="text-[10px] font-bold uppercase tracking-wider text-slate-400 mr-1">
+            Jump:
+          </span>
+          {[
+            { id: 'input-jaw', label: 'Jaw' },
+            { id: 'input-teeth', label: 'Teeth' },
+            { id: 'input-lips', label: 'Lips' },
+            { id: 'input-extra', label: 'Extra' },
+          ].map((sec) => (
+            <button
+              key={sec.id}
+              type="button"
+              onClick={() =>
+                document.getElementById(sec.id)?.scrollIntoView({ behavior: 'smooth', block: 'nearest' })
+              }
+              className="rounded-full border border-slate-200 bg-slate-50 px-2.5 py-0.5 text-[11px] font-semibold text-slate-600 hover:border-teal-300 hover:bg-teal-50 hover:text-[#0F766E] cursor-pointer"
+            >
+              {sec.label}
+            </button>
+          ))}
+        </div>
       </div>
 
       <FieldGroup
+        id="input-jaw"
         title="Jaw"
         extra={
           <button
@@ -211,6 +235,7 @@ export function LeftInputPanel({
       </FieldGroup>
 
       <FieldGroup
+        id="input-teeth"
         title="Front teeth"
         hint="Two boxes per tooth. Left is millimetres (how far). Right is degrees (tilt). Type 4.5/22 in either box to fill both."
       >
@@ -234,7 +259,7 @@ export function LeftInputPanel({
         />
       </FieldGroup>
 
-      <FieldGroup title="Lips">
+      <FieldGroup id="input-lips" title="Lips">
         {LIP_KEYS.map((key) => (
           <SingleRow
             key={key}
@@ -250,6 +275,7 @@ export function LeftInputPanel({
       </FieldGroup>
 
       <FieldGroup
+        id="input-extra"
         title="Extra measurements"
         hint="IMPA, U1–SN, Jarabak, lip thickness"
       >
@@ -271,18 +297,20 @@ export function LeftInputPanel({
 }
 
 function FieldGroup({
+  id,
   title,
   hint,
   extra,
   children,
 }: {
+  id?: string;
   title: string;
   hint?: string;
   extra?: React.ReactNode;
   children: React.ReactNode;
 }) {
   return (
-    <div className="overflow-hidden rounded-xl border border-slate-200/90 bg-white">
+    <div id={id} className="overflow-hidden rounded-xl border border-slate-200/90 bg-white">
       <div className="flex flex-wrap items-center justify-between gap-2 border-b border-slate-200/80 bg-gradient-to-r from-slate-50 to-slate-100/60 px-3.5 py-2.5">
         <div>
           <h3 className="text-xs font-bold text-slate-900">{title}</h3>
