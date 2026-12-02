@@ -3,12 +3,14 @@ import { CephalogramVisualizer } from './components/CephalogramVisualizer';
 import { DiagnosticEnginePanel } from './components/DiagnosticEnginePanel';
 import { HeaderBar } from './components/HeaderBar';
 import { LeftInputPanel } from './components/LeftInputPanel';
+import { PgTeachingPanel } from './components/PgTeachingPanel';
 import { SteinerSticksPanel } from './components/SteinerSticksPanel';
 import { TweedBjorkPanel } from './components/TweedBjorkPanel';
 import {
   AnatomicalStructure,
   CephParamKey,
   CephValues,
+  NormSet,
   PresetCase,
 } from './types/ceph';
 import {
@@ -16,7 +18,7 @@ import {
   analyzeCephalometrics,
   clampParam,
 } from './utils/cephEngine';
-import { exportCephPdfReport } from './utils/pdfReport';
+import { SurgicalVtoPdfData, exportCephPdfReport } from './utils/pdfReport';
 
 export default function App() {
   const [values, setValues] = useState<CephValues>({ ...CLASS_I_NORM });
@@ -24,8 +26,22 @@ export default function App() {
   const [activePresetId, setActivePresetId] = useState<string | null>('class-1-norm');
   const [selectedStructure, setSelectedStructure] = useState<AnatomicalStructure>(null);
   const [isExportingPdf, setIsExportingPdf] = useState<boolean>(false);
+  const [surgicalVtoData, setSurgicalVtoData] = useState<SurgicalVtoPdfData | null>(null);
+  const [patientInfo, setPatientInfo] = useState<{ patientId: string; age: string }>({
+    patientId: '',
+    age: '',
+  });
+  const [normSet, setNormSet] = useState<NormSet>('caucasian');
 
-  const diagnosis = useMemo(() => analyzeCephalometrics(values), [values]);
+  const ageYears = useMemo(() => {
+    const match = patientInfo.age.match(/\d+(?:\.\d+)?/);
+    return match ? Number.parseFloat(match[0]) : null;
+  }, [patientInfo.age]);
+
+  const diagnosis = useMemo(
+    () => analyzeCephalometrics(values, { ageYears, normSet }),
+    [values, ageYears, normSet]
+  );
 
   const handleUpdateParam = (key: CephParamKey, rawNext: number) => {
     const clamped = clampParam(key, rawNext);
@@ -59,28 +75,6 @@ export default function App() {
     });
   };
 
-  const handleApplyParsed = (partial: Partial<CephValues>) => {
-    setActivePresetId(null);
-    if (partial.anb !== undefined) setAutoLinkAnb(false);
-    setValues((prev) => {
-      const next = { ...prev };
-      (Object.keys(partial) as CephParamKey[]).forEach((key) => {
-        const raw = partial[key];
-        if (typeof raw === 'number' && Number.isFinite(raw)) {
-          next[key] = clampParam(key, raw);
-        }
-      });
-      if (
-        autoLinkAnb &&
-        partial.anb === undefined &&
-        (partial.sna !== undefined || partial.snb !== undefined)
-      ) {
-        next.anb = clampParam('anb', Math.round((next.sna - next.snb) * 10) / 10);
-      }
-      return next;
-    });
-  };
-
   const handleApplyPreset = (preset: PresetCase) => {
     setValues({ ...preset.values });
     setAutoLinkAnb(true);
@@ -90,7 +84,7 @@ export default function App() {
   const handleDownloadPdf = async () => {
     setIsExportingPdf(true);
     try {
-      await exportCephPdfReport(values, diagnosis);
+      await exportCephPdfReport(values, diagnosis, surgicalVtoData, patientInfo);
     } finally {
       setIsExportingPdf(false);
     }
@@ -129,9 +123,12 @@ export default function App() {
               autoLinkAnb={autoLinkAnb}
               onToggleAutoLinkAnb={handleToggleAutoLinkAnb}
               onUpdateParam={handleUpdateParam}
-              onApplyParsed={handleApplyParsed}
               onApplyPreset={handleApplyPreset}
               activePresetId={activePresetId}
+              patientInfo={patientInfo}
+              onUpdatePatientInfo={setPatientInfo}
+              normSet={normSet}
+              onChangeNormSet={setNormSet}
             />
           </div>
 
@@ -142,6 +139,7 @@ export default function App() {
               selectedStructure={selectedStructure}
               onSelectStructure={setSelectedStructure}
               onUpdateParam={handleUpdateParam}
+              onSurgicalVtoChange={setSurgicalVtoData}
             />
 
             <SteinerSticksPanel steiner={diagnosis.steinerStick} />
@@ -149,13 +147,11 @@ export default function App() {
             <TweedBjorkPanel values={values} diagnosis={diagnosis} />
 
             <DiagnosticEnginePanel values={values} diagnosis={diagnosis} />
+
+            <PgTeachingPanel values={values} diagnosis={diagnosis} />
           </div>
         </div>
       </main>
-
-      <footer className="border-t border-slate-200/90 bg-white px-4 py-4 text-center text-xs font-medium text-slate-600 sm:px-6">
-        Developed by Dr.Salman, Dr.Raghu, Dr.Srinivas Kumar
-      </footer>
     </div>
   );
 }

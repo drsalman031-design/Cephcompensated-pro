@@ -10,12 +10,13 @@ export function HeaderBar({
   isExportingPdf,
 }: HeaderBarProps) {
   return (
-    <header className="no-print sticky top-0 z-30 border-b border-slate-200/90 bg-white shadow-[0_1px_3px_rgba(15,23,42,0.04)]">
-      <div className="mx-auto flex max-w-[1600px] flex-col gap-2.5 px-4 py-2.5 sm:px-6 sm:py-3 md:flex-row md:items-center md:justify-between md:gap-6">
+    <header className="no-print sticky top-0 z-30 border-b border-slate-200/90 bg-white/95 backdrop-blur-md shadow-[0_2px_10px_rgba(15,23,42,0.05)]">
+      <div className="h-1 w-full bg-gradient-to-r from-[#0F766E] via-[#0284C7] to-[#4F46E5]" />
+      <div className="mx-auto flex max-w-[1600px] flex-col gap-3 px-4 py-3 sm:px-6 md:flex-row md:items-center md:justify-between md:gap-6">
         {/* Brand Lockup */}
-        <div className="flex min-w-0 items-center gap-2.5 sm:gap-3">
+        <div className="flex min-w-0 items-center gap-3">
           <div
-            className="flex h-9 w-9 shrink-0 items-center justify-center rounded-[12px] bg-[#117F73] text-white shadow-[0_1px_2px_rgba(17,127,115,0.28)] ring-1 ring-inset ring-white/15 sm:h-10 sm:w-10"
+            className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-gradient-to-br from-[#117F73] to-[#0E6A60] text-white shadow-[0_3px_8px_rgba(17,127,115,0.28)] ring-1 ring-inset ring-white/20 sm:h-11 sm:w-11"
             aria-hidden="true"
           >
             {/* Minimal Cephalometric Reference Plane & SNA/SNB Angular Emblem */}
@@ -40,22 +41,37 @@ export function HeaderBar({
           </div>
 
           <div className="min-w-0">
-            <h1 className="text-[17px] font-bold tracking-[-0.015em] text-[#0F172A] sm:text-[19px] leading-tight">
-              CephCompensatePro
-            </h1>
-            <p className="text-[11px] font-medium text-slate-500 sm:text-[12.5px] leading-snug">
-              Skeletal–Dental–Soft Tissue Compensation &amp; Camouflage Analyzer
+            <div className="flex flex-wrap items-center gap-2">
+              <h1 className="text-[18px] font-extrabold tracking-[-0.02em] text-[#0F172A] sm:text-[20px] leading-tight">
+                CephCompensate<span className="text-[#0F766E]">Pro</span>
+              </h1>
+              <span className="inline-flex items-center rounded-full border border-teal-700/20 bg-teal-50 px-2 py-0.5 text-[10px] font-bold uppercase tracking-wider text-[#0F766E]">
+                MDS Ortho
+              </span>
+            </div>
+            <p className="mt-0.5 text-[11px] font-medium text-slate-500 sm:text-[12.5px] leading-snug">
+              Skeletal–Dental–Soft Tissue Compensation, Surgical VTO &amp; Camouflage Analyzer
             </p>
           </div>
         </div>
 
-        {/* Action Button */}
-        <div className="flex w-full shrink-0 sm:w-auto sm:items-center">
+        {/* Credits Pill + Action Button */}
+        <div className="flex flex-col gap-2 sm:flex-row sm:items-center sm:gap-3 shrink-0">
+          <div className="inline-flex items-center justify-center rounded-full border border-slate-200/90 bg-slate-50/90 px-3 py-1.5 text-[11px] font-medium text-slate-600 shadow-2xs">
+            <span className="mr-1.5 h-1.5 w-1.5 rounded-full bg-[#0F766E]" aria-hidden="true" />
+            <span>
+              Developed by{' '}
+              <span className="font-semibold text-slate-800">
+                Dr. Salman, Dr. Raghu, Dr. Srinivas Kumar
+              </span>
+            </span>
+          </div>
+
           <button
             type="button"
             disabled={isExportingPdf}
             onClick={onDownloadPdf}
-            className="inline-flex h-9 w-full items-center justify-center gap-1.5 rounded-[10px] bg-[#117F73] px-4 text-[11.5px] font-semibold text-white shadow-[0_1px_2px_rgba(17,127,115,0.22)] transition-colors duration-150 hover:bg-[#0E6A60] active:bg-[#0C5950] disabled:opacity-60 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#117F73] sm:h-[38px] sm:w-auto sm:text-xs whitespace-nowrap shrink-0 cursor-pointer"
+            className="inline-flex h-9 w-full items-center justify-center gap-1.5 rounded-[10px] bg-gradient-to-r from-[#117F73] to-[#0F766E] px-4 text-[11.5px] font-semibold text-white shadow-[0_2px_6px_rgba(17,127,115,0.28)] transition-all duration-150 hover:from-[#0E6A60] hover:to-[#0C5950] active:scale-[0.99] disabled:opacity-60 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#117F73] sm:h-[38px] sm:w-auto sm:text-xs whitespace-nowrap shrink-0 cursor-pointer"
           >
             <FileDown className="h-3.5 w-3.5 shrink-0 text-white/95" aria-hidden="true" />
             <span>{isExportingPdf ? 'Generating PDF...' : 'Download PDF'}</span>

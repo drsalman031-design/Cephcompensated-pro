@@ -136,6 +136,13 @@ export interface CombinedSummaryPoint {
   text: string;
 }
 
+export type NormSet = 'caucasian' | 'indian';
+
+export interface AnalysisOptions {
+  ageYears?: number | null;
+  normSet?: NormSet;
+}
+
 export interface DiagnosticResult {
   skeletalClass: 'Class I' | 'Class II' | 'Class III';
   skeletalSeverity: 'Balanced' | 'Borderline' | 'Mild' | 'Moderate' | 'Severe';
@@ -149,6 +156,7 @@ export interface DiagnosticResult {
     | 'Partially Compensated'
     | 'Balanced';
   compensationTone: 'normal' | 'mild' | 'moderate' | 'severe';
+  skeletalCompensationIndex: number;
   dentalCompensationIndex: number;
   dentalCompensationNote: string;
   u1CompensationDir: string;
@@ -162,6 +170,8 @@ export interface DiagnosticResult {
   fmia: number;
   tweedSum: number;
   tweedAssessment: string;
+  jarabakRatioPct: number;
+  betaAngleEstimate: number;
   witsAnbConsistent: boolean;
   witsAnbMessage: string;
   pathway:
@@ -171,6 +181,7 @@ export interface DiagnosticResult {
     | 'Pre-Surgical Decompensation + Orthognathic Surgery';
   pathwayRationale: string;
   pathwayReference: string;
+  treatmentPlan: string[];
   alerts: AlertItem[];
   casePresentation: string;
   vivaQAs: VivaQA[];

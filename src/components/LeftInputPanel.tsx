@@ -1,17 +1,20 @@
 import React, { useEffect, useRef, useState } from 'react';
 import { CheckCircle2, Link2, Link2Off, Minus, Plus } from 'lucide-react';
-import { CephParamKey, CephValues, PresetCase } from '../types/ceph';
+import { CephParamKey, CephValues, NormSet, PresetCase } from '../types/ceph';
 import { PARAMETER_META, PRESET_CASES, getParamStatus } from '../utils/cephEngine';
-import { parseCephText, splitSteinerPair } from '../utils/cephParser';
+import { splitSteinerPair } from '../utils/cephParser';
 
 interface LeftInputPanelProps {
   values: CephValues;
   autoLinkAnb: boolean;
   onToggleAutoLinkAnb: () => void;
   onUpdateParam: (key: CephParamKey, nextVal: number) => void;
-  onApplyParsed: (parsed: Partial<CephValues>) => void;
   onApplyPreset: (preset: PresetCase) => void;
   activePresetId: string | null;
+  patientInfo: { patientId: string; age: string };
+  onUpdatePatientInfo: (info: { patientId: string; age: string }) => void;
+  normSet: NormSet;
+  onChangeNormSet: (norm: NormSet) => void;
 }
 
 const JAW_KEYS: CephParamKey[] = ['sna', 'snb', 'anb', 'wits', 'fma', 'snGoGn', 'pogNb'];
@@ -54,27 +57,18 @@ const SIMPLE_LABELS: Record<CephParamKey, string> = {
   uLipThickness: 'Upper lip thickness',
 };
 
-const PASTE_EXAMPLE = `SNA 82
-SNB 78.5
-ANB 3.5
-FMA 28
-Pog-NB 2.5
-U1-NA 6.5 mm / 28°
-L1-NB 5 mm / 30°
-IMPA 98`;
-
 export function LeftInputPanel({
   values,
   autoLinkAnb,
   onToggleAutoLinkAnb,
   onUpdateParam,
-  onApplyParsed,
   onApplyPreset,
   activePresetId,
+  patientInfo,
+  onUpdatePatientInfo,
+  normSet,
+  onChangeNormSet,
 }: LeftInputPanelProps) {
-  const [pasteText, setPasteText] = useState('');
-  const [pasteNote, setPasteNote] = useState<string | null>(null);
-  const [showMore, setShowMore] = useState(false);
   const inputRefs = useRef<Record<string, HTMLInputElement | null>>({});
 
   const focusNext = (key: string) => {
@@ -95,41 +89,75 @@ export function LeftInputPanel({
     }
   };
 
-  const applyPaste = () => {
-    const report = parseCephText(pasteText);
-    if (report.unmatchedWarning) {
-      setPasteNote('No values found. Paste lines like SNA 82 or U1-NA 4.5 mm / 22°.');
-      return;
-    }
-    onApplyParsed(report.parsedValues);
-    const upper =
-      report.parsedValues.u1NaMm !== undefined || report.parsedValues.u1Na !== undefined
-        ? ` Upper tooth ${report.parsedValues.u1NaMm ?? '—'} mm and ${report.parsedValues.u1Na ?? '—'}°.`
-        : '';
-    const lower =
-      report.parsedValues.l1NbMm !== undefined || report.parsedValues.l1Nb !== undefined
-        ? ` Lower tooth ${report.parsedValues.l1NbMm ?? '—'} mm and ${report.parsedValues.l1Nb ?? '—'}°.`
-        : '';
-    setPasteNote(`Filled ${report.updatedKeys.length} values.${upper}${lower}`);
-    if (MORE_KEYS.some((key) => report.parsedValues[key] !== undefined)) {
-      setShowMore(true);
-    }
-  };
-
   return (
     <section
       aria-label="Enter cephalometric values"
       className="no-print flex flex-col gap-4 rounded-xl border border-slate-200/90 bg-white p-4 shadow-[0_1px_2px_rgba(15,23,42,0.03)] sm:p-5"
     >
       <div className="space-y-3 border-b border-slate-100 pb-4">
-        <div>
-          <h2 className="text-base font-bold tracking-tight text-slate-900">Enter values</h2>
-          <p className="mt-0.5 text-[11px] text-slate-500">
-            Paste a tracing, or type the main numbers. Decimals such as 4.5 are welcome.
-          </p>
+        <div className="flex flex-wrap items-center justify-between gap-2">
+          <div>
+            <h2 className="text-base font-bold tracking-tight text-slate-900">Enter values</h2>
+            <p className="mt-0.5 text-[11px] text-slate-500">
+              Type the main numbers or pick a sample case. Decimals such as 4.5 are welcome.
+            </p>
+          </div>
+          <div className="inline-flex rounded-lg border border-slate-200 bg-slate-100 p-0.5 text-[11px] font-semibold">
+            <button
+              type="button"
+              onClick={() => onChangeNormSet('caucasian')}
+              className={`rounded-md px-2 py-1 cursor-pointer ${
+                normSet === 'caucasian'
+                  ? 'bg-white text-[#0F766E] shadow-2xs'
+                  : 'text-slate-600 hover:text-slate-900'
+              }`}
+            >
+              Caucasian
+            </button>
+            <button
+              type="button"
+              onClick={() => onChangeNormSet('indian')}
+              className={`rounded-md px-2 py-1 cursor-pointer ${
+                normSet === 'indian'
+                  ? 'bg-white text-[#0F766E] shadow-2xs'
+                  : 'text-slate-600 hover:text-slate-900'
+              }`}
+            >
+              Indian / Asian
+            </button>
+          </div>
         </div>
 
-        <div className="grid grid-cols-1 gap-1 rounded-lg bg-slate-100/90 p-1 sm:grid-cols-3">
+        <div className="grid grid-cols-1 gap-2 sm:grid-cols-2">
+          <div>
+            <label htmlFor="patient-id" className="block text-[11px] font-semibold text-slate-700">
+              Patient ID
+            </label>
+            <input
+              id="patient-id"
+              type="text"
+              value={patientInfo.patientId}
+              onChange={(e) => onUpdatePatientInfo({ ...patientInfo, patientId: e.target.value })}
+              placeholder="e.g. OPD-2026-042"
+              className="mt-1 h-8 w-full rounded-md border border-slate-300 bg-white px-2.5 text-xs font-medium text-slate-900 placeholder:text-slate-400 focus:border-[#0F766E] focus:outline-none focus:ring-2 focus:ring-[#0F766E]/15"
+            />
+          </div>
+          <div>
+            <label htmlFor="patient-age" className="block text-[11px] font-semibold text-slate-700">
+              Age
+            </label>
+            <input
+              id="patient-age"
+              type="text"
+              value={patientInfo.age}
+              onChange={(e) => onUpdatePatientInfo({ ...patientInfo, age: e.target.value })}
+              placeholder="e.g. 18 yrs"
+              className="mt-1 h-8 w-full rounded-md border border-slate-300 bg-white px-2.5 text-xs font-medium text-slate-900 placeholder:text-slate-400 focus:border-[#0F766E] focus:outline-none focus:ring-2 focus:ring-[#0F766E]/15"
+            />
+          </div>
+        </div>
+
+        <div className="grid grid-cols-1 gap-1 rounded-lg bg-slate-100/90 p-1 sm:grid-cols-2 lg:grid-cols-3">
           {PRESET_CASES.map((preset) => {
             const isActive = activePresetId === preset.id;
             return (
@@ -147,34 +175,6 @@ export function LeftInputPanel({
               </button>
             );
           })}
-        </div>
-
-        <div className="rounded-lg border border-slate-200 bg-slate-50/80 p-3">
-          <label htmlFor="ceph-paste" className="text-xs font-semibold text-slate-800">
-            Paste from the ceph printout
-          </label>
-          <textarea
-            id="ceph-paste"
-            value={pasteText}
-            onChange={(event) => setPasteText(event.target.value)}
-            placeholder={PASTE_EXAMPLE}
-            rows={4}
-            className="mt-2 w-full resize-y rounded-md border border-slate-300 bg-white px-2.5 py-2 font-mono text-[11px] leading-relaxed text-slate-800 placeholder:text-slate-400 focus:border-[#0F766E] focus:outline-none focus:ring-2 focus:ring-[#0F766E]/15"
-          />
-          <div className="mt-2 flex flex-wrap items-center gap-2">
-            <button
-              type="button"
-              onClick={applyPaste}
-              className="h-8 rounded-md bg-[#117F73] px-3 text-[11px] font-semibold text-white hover:bg-[#0E6A60] cursor-pointer"
-            >
-              Fill the form
-            </button>
-            <span className="text-[11px] text-slate-500">
-              For a tooth, type both numbers: <span className="font-mono">6.5 mm / 28°</span> or{' '}
-              <span className="font-mono">6.5/28</span>
-            </span>
-          </div>
-          {pasteNote && <p className="mt-2 text-[11px] font-medium text-slate-700">{pasteNote}</p>}
         </div>
       </div>
 
@@ -249,34 +249,23 @@ export function LeftInputPanel({
         ))}
       </FieldGroup>
 
-      <div className="overflow-hidden rounded-lg border border-slate-200">
-        <button
-          type="button"
-          onClick={() => setShowMore((open) => !open)}
-          className="flex w-full items-center justify-between bg-slate-50 px-3.5 py-2.5 text-left cursor-pointer"
-        >
-          <span className="text-xs font-bold text-slate-900">
-            {showMore ? 'Hide extra measurements' : 'More measurements'}
-          </span>
-          <span className="text-[11px] text-slate-500">IMPA, U1–SN, Jarabak, lip thickness</span>
-        </button>
-        {showMore && (
-          <div className="divide-y divide-slate-100 border-t border-slate-200">
-            {MORE_KEYS.map((key) => (
-              <SingleRow
-                key={key}
-                paramKey={key}
-                value={values[key]}
-                inputRef={(el) => {
-                  inputRefs.current[key] = el;
-                }}
-                onCommit={(next) => onUpdateParam(key, next)}
-                onEnter={() => focusNext(key)}
-              />
-            ))}
-          </div>
-        )}
-      </div>
+      <FieldGroup
+        title="Extra measurements"
+        hint="IMPA, U1–SN, Jarabak, lip thickness"
+      >
+        {MORE_KEYS.map((key) => (
+          <SingleRow
+            key={key}
+            paramKey={key}
+            value={values[key]}
+            inputRef={(el) => {
+              inputRefs.current[key] = el;
+            }}
+            onCommit={(next) => onUpdateParam(key, next)}
+            onEnter={() => focusNext(key)}
+          />
+        ))}
+      </FieldGroup>
     </section>
   );
 }
@@ -549,9 +538,9 @@ function DecimalInput({
 function StatusPill({ status }: { status: ReturnType<typeof getParamStatus> }) {
   if (status.level === 'normal') {
     return (
-      <span className="inline-flex items-center gap-1 text-[11px] font-semibold text-emerald-700">
-        <CheckCircle2 className="h-3 w-3" aria-hidden="true" />
-        Normal
+      <span className="inline-flex max-w-[9.5rem] items-center gap-1 text-right text-[11px] font-semibold leading-tight text-emerald-700">
+        <CheckCircle2 className="h-3 w-3 shrink-0" aria-hidden="true" />
+        {status.label}
       </span>
     );
   }

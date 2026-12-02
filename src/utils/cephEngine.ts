@@ -1,5 +1,6 @@
 import {
   AlertItem,
+  AnalysisOptions,
   CephParamKey,
   CephValues,
   CombinedSummaryPoint,
@@ -108,6 +109,68 @@ export const PRESET_CASES: PresetCase[] = [
       lLipE: 1,
       softTissueConvexity: 3,
       uLipThickness: 16,
+    },
+  },
+  {
+    id: 'bimax-protrusion',
+    name: 'Class I Bimaxillary Protrusion',
+    shortName: 'Bimaxillary Protrusion',
+    clinicalTag: 'Class I Base · Proclined U1 & L1 · Acute NLA',
+    values: {
+      sna: 83,
+      snb: 80.5,
+      anb: 2.5,
+      wits: 0.5,
+      fma: 26,
+      snGoGn: 33,
+      postCranialBase: 32,
+      saddleAngle: 122,
+      articularAngle: 143,
+      gonialAngle: 131,
+      mandibularLength: 72,
+      pogNb: 2.5,
+      u1Sn: 116,
+      u1Na: 34,
+      u1NaMm: 8.5,
+      impa: 103,
+      l1Nb: 34,
+      l1NbMm: 8,
+      nla: 86,
+      uLipE: 2.5,
+      lLipE: 3.5,
+      softTissueConvexity: 15,
+      uLipThickness: 14,
+    },
+  },
+  {
+    id: 'high-angle-class-2',
+    name: 'High-Angle Skeletal Class II',
+    shortName: 'High-Angle Class II',
+    clinicalTag: 'Hyperdivergent · Obtuse Gonial · Steep FMA',
+    values: {
+      sna: 82,
+      snb: 75,
+      anb: 7,
+      wits: 5.5,
+      fma: 36,
+      snGoGn: 42,
+      postCranialBase: 28,
+      saddleAngle: 127,
+      articularAngle: 149,
+      gonialAngle: 139,
+      mandibularLength: 66,
+      pogNb: 1.5,
+      u1Sn: 108,
+      u1Na: 26,
+      u1NaMm: 6,
+      impa: 99,
+      l1Nb: 31,
+      l1NbMm: 6.5,
+      nla: 104,
+      uLipE: 1,
+      lLipE: 2,
+      softTissueConvexity: 20,
+      uLipThickness: 13,
     },
   },
 ];
@@ -520,7 +583,23 @@ function clamp(v: number, min: number, max: number): number {
   return Math.min(max, Math.max(min, v));
 }
 
-export function analyzeCephalometrics(v: CephValues): DiagnosticResult {
+export function analyzeCephalometrics(
+  v: CephValues,
+  options: AnalysisOptions = {}
+): DiagnosticResult {
+  const ageYears = options.ageYears ?? null;
+  const normSet = options.normSet ?? 'caucasian';
+  const isGrowing = ageYears !== null && ageYears <= 14;
+  const isAdult = ageYears !== null && ageYears >= 18;
+
+  // Jarabak PFH/AFH ratio (%) and Baik-Ververidou Beta Angle estimate (°)
+  const jarabakRatioPct = round1(
+    clamp(63.5 - (v.snGoGn - 32) * 0.65 + (v.postCranialBase - 32) * 0.45, 50, 78)
+  );
+  const betaAngleEstimate = round1(
+    clamp(31 - (v.anb - 2) * 1.15 - v.wits * 0.4, 15, 48)
+  );
+
   // 1. Sagittal Skeletal Classification (combining ANB + Wits)
   const anbOffset = v.anb - 2; // 0 is ideal
   const witsOffset = v.wits; // 0 is ideal
@@ -618,9 +697,23 @@ export function analyzeCephalometrics(v: CephValues): DiagnosticResult {
     }
   }
 
-  // 5. Dental Compensation Index (0-100%)
-  const u1CompositeDev = ((v.u1Sn - 104) + (v.u1Na - 22)) / 2; // + means proclined, - means retroclined
-  const l1CompositeDev = ((v.impa - 92) + (v.l1Nb - 25)) / 2; // + means proclined, - means retroclined
+  // 5. Skeletal & Dental Compensation Indices (0-100%)
+  const bjorkSumVal = v.saddleAngle + v.articularAngle + v.gonialAngle;
+  const anbDev = Math.abs(v.anb - 2);
+  const witsDev = Math.abs(v.wits);
+  const fmaDev = Math.abs(v.fma - 25);
+  const bjorkDev = Math.abs(bjorkSumVal - 396);
+  const skeletalCompensationIndex = Math.min(
+    98,
+    Math.max(8, Math.round(8 + anbDev * 6 + witsDev * 4.5 + fmaDev * 2.2 + bjorkDev * 1.6))
+  );
+
+  const u1BaseSn = normSet === 'indian' ? 107 : 104;
+  const u1BaseNa = normSet === 'indian' ? 24 : 22;
+  const l1BaseImpa = normSet === 'indian' ? 95 : 92;
+  const l1BaseNb = normSet === 'indian' ? 27 : 25;
+  const u1CompositeDev = ((v.u1Sn - u1BaseSn) + (v.u1Na - u1BaseNa)) / 2; // + means proclined, - means retroclined
+  const l1CompositeDev = ((v.impa - l1BaseImpa) + (v.l1Nb - l1BaseNb)) / 2; // + means proclined, - means retroclined
 
   const u1CompensationDir =
     u1CompositeDev > 3.5
@@ -878,15 +971,21 @@ export function analyzeCephalometrics(v: CephValues): DiagnosticResult {
     pathwayReference =
       "Proffit WR & Ackerman JL, Envelope of Discrepancy (Contemporary Orthodontics, 6th ed.); Graber LW et al., Orthodontics: Current Principles & Techniques (6th ed.)";
   } else if (moderateSkeletal) {
-    if (skeletalClass === 'Class II' && v.snb < 78 && v.fma < 31 && dentalCompensationIndex < 55) {
+    if (
+      !isAdult &&
+      ((skeletalClass === 'Class II' && v.snb < 78 && v.fma < 31 && dentalCompensationIndex < 55) ||
+        (isGrowing && (skeletalClass === 'Class II' || skeletalClass === 'Class III')))
+    ) {
       pathway = 'Growth Modification / Functional Therapy (if growing)';
       pathwayRationale =
-        'Mandibular retrognathism with favorable horizontal-to-average FMA and minimal lower incisor proclination responds well to functional appliances (Twin Block / Herbst) during the pubertal peak (CVMI CS2–CS3); in non-growing adults, dental camouflage is the alternative.';
+        skeletalClass === 'Class II'
+          ? `Patient age${ageYears !== null ? ` (${ageYears} yrs)` : ''} and moderate Class II mandibular retrognathism with favorable FMA (${v.fma}°) respond well to functional appliances (Twin Block / Herbst) during the pubertal growth peak (CVMI CS2–CS3).`
+          : `Growing patient${ageYears !== null ? ` (${ageYears} yrs)` : ''} with moderate Class III discrepancy: protraction facemask + RME can advance the maxilla and redirect mandibular growth.`;
       pathwayReference =
         'McNamara JA & Brudon WL, Orthodontics and Dentofacial Orthopedics; Clark WJ, Twin Block Functional Therapy; Baccetti T et al. (CVMI)';
     } else {
       pathway = 'Orthodontic Camouflage';
-      pathwayRationale = `Moderate ${skeletalClass} discrepancy sits within Proffit's camouflage envelope because existing dentoalveolar compensation can be harnessed or refined safely, provided symphyseal cortical limits (IMPA ${v.impa}°, FMIA ${fmia}°) and lip support (NLA ${v.nla}°) are respected.`;
+      pathwayRationale = `Moderate ${skeletalClass} discrepancy${isAdult ? ` in a non-growing adult (${ageYears} yrs)` : ''} sits within Proffit's camouflage envelope because existing dentoalveolar compensation can be harnessed or refined safely, provided symphyseal cortical limits (IMPA ${v.impa}°, FMIA ${fmia}°) and lip support (NLA ${v.nla}°) are respected.`;
       pathwayReference =
         'Steiner CC, Acceptable Compromises (Am J Orthod 1953 / Angle Orthod 1959); Proffit WR, Contemporary Orthodontics (6th ed.); Handelman CS, Angle Orthod (1996)';
     }
@@ -901,6 +1000,78 @@ export function analyzeCephalometrics(v: CephValues): DiagnosticResult {
     skeletalClass === 'Class I'
       ? `Skeletal Class I (${skeletalSeverity}) · ${verticalPattern}`
       : `Skeletal ${skeletalClass} (${skeletalSeverity}) · ${verticalPattern}`;
+
+  // Case-specific Best Suggested Treatment Plan (PG-ready)
+  const treatmentPlan: string[] = [];
+  if (pathway === 'Pre-Surgical Decompensation + Orthognathic Surgery') {
+    treatmentPlan.push(
+      `Surgical Decompensation: ${
+        skeletalClass === 'Class II'
+          ? 'Procline/upright retroclined incisors if needed and level the arches to eliminate dental compensation before mandibular advancement (BSSO) or bimaxillary surgery.'
+          : 'Decompensate proclined U1 and retroclined L1 (usually via upper premolar extractions or arch coordination) to maximize surgical setback/advancement.'
+      }`
+    );
+    treatmentPlan.push(
+      `Vertical & Transverse Control: ${
+        verticalPattern === 'Hyperdivergent'
+          ? 'Consider Le Fort I maxillary impaction to allow autorotation of the mandible and reduce anterior facial height.'
+          : verticalPattern === 'Hypodivergent'
+          ? 'Maintain lower anterior facial height; level Curve of Spee postsurgically to open the bite.'
+          : 'Coordinate arch widths pre-surgically so occlusion settles into Class I post-operatively.'
+      }`
+    );
+  } else if (pathway === 'Growth Modification / Functional Therapy (if growing)') {
+    treatmentPlan.push(
+      skeletalClass === 'Class II'
+        ? `Growth Modification (if growing): Use a functional appliance (Twin Block / Herbst) to posture the retrognathic mandible (SNB ${v.snb}°) forward, or headgear if maxillary excess contributes.`
+        : `Growth Modification (if growing): Use a facemask (protraction headgear) + RME to advance the maxilla and redirect mandibular growth.`
+    );
+    treatmentPlan.push(
+      `If Non-Growing: Re-evaluate for orthodontic camouflage (if within Proffit's envelope) vs pre-surgical decompensation + orthognathic surgery.`
+    );
+  } else if (pathway === 'Orthodontic Camouflage') {
+    if (skeletalClass === 'Class II') {
+      treatmentPlan.push(
+        v.u1Na > 26 || v.u1NaMm > 5.5
+          ? `Space & Anchorage: Consider upper 1st premolar extractions (or molar distalization with TADs if mild) with maximum posterior anchorage to retract U1 (currently ${v.u1NaMm} mm / ${v.u1Na}°) and reduce overjet.`
+          : `Incisor Torque & Class II Mechanics: Use Class II elastics or molar distalization while applying labial root torque on U1 (currently ${v.u1Na}°) so incisors do not over-upright.`
+      );
+      treatmentPlan.push(
+        v.impa > 97
+          ? `Lower Arch Limit: L1 is already proclined (IMPA ${v.impa}°, FMIA ${fmia}°). Avoid further L1 flaring—use IPR or lower premolar extraction/anchorage to protect the labial symphyseal cortex.`
+          : `Lower Arch Control: Maintain L1 upright over basal bone (IMPA ${v.impa}°, target FMIA 65–68°); avoid excessive Class II elastic force that dumps L1 forward.`
+      );
+    } else if (skeletalClass === 'Class III') {
+      treatmentPlan.push(
+        `Sagittal Camouflage: Use Class III elastics or lower arch distalization (TADs) to retract/upright L1 (currently IMPA ${v.impa}°) and procline U1 slightly if U1–NA (${v.u1Na}°) allows.`
+      );
+      treatmentPlan.push(
+        `Bone & Bite Check: Monitor lingual symphyseal bone during L1 retraction and control vertical eruption so the mandible does not rotate downward excessively.`
+      );
+    }
+  } else {
+    treatmentPlan.push(
+      v.u1NaMm > 6 || v.l1NbMm > 6
+        ? `Bimaxillary Protrusion Control: Consider 4 first-premolar extractions with maximum/moderate posterior anchorage to retract both U1 (${v.u1NaMm} mm) and L1 (${v.l1NbMm} mm) over basal bone.`
+        : `Non-Extraction Alignment: Level and align both arches while maintaining U1–NA (${v.u1Na}°) and IMPA (${v.impa}°) within normal limits.`
+    );
+  }
+
+  treatmentPlan.push(
+    verticalPattern === 'Hyperdivergent'
+      ? `Vertical Mechanics (FMA ${v.fma}°): Avoid extrusive mechanics (no cervical headgear or heavy intermaxillary elastics); use high-pull/TADs intrusion if needed to prevent clockwise mandibular rotation.`
+      : verticalPattern === 'Hypodivergent'
+      ? `Vertical Mechanics (FMA ${v.fma}°): Bite-opening mechanics (reverse-curve archwires, anterior bite plane, or posterior extrusion) are favorable to correct deep bite and improve facial height.`
+      : `Vertical Mechanics (FMA ${v.fma}°): Maintain current vertical dimension with balanced archwire leveling.`
+  );
+
+  treatmentPlan.push(
+    v.nla > 110
+      ? `Soft Tissue Esthetics (NLA ${v.nla}°): Nasolabial angle is already obtuse—avoid excessive U1 retraction to prevent flattening the upper lip profile.`
+      : v.nla < 94
+      ? `Soft Tissue Esthetics (NLA ${v.nla}°): Nasolabial angle is acute—controlled U1 retraction will help normalize upper lip drape and E-line posture.`
+      : `Soft Tissue & Retention (NLA ${v.nla}°): Lip posture is balanced; finish with ideal intercuspation and bonded + vacuum-formed retention.`
+  );
 
   // 8. Chairside Case Presentation Opening Statement (3 crisp sentences)
   const casePresentation = buildCasePresentation(v, {
@@ -972,6 +1143,7 @@ export function analyzeCephalometrics(v: CephValues): DiagnosticResult {
     primaryBannerTitle,
     compensationStatus,
     compensationTone,
+    skeletalCompensationIndex,
     dentalCompensationIndex,
     dentalCompensationNote,
     u1CompensationDir,
@@ -985,11 +1157,14 @@ export function analyzeCephalometrics(v: CephValues): DiagnosticResult {
     fmia,
     tweedSum,
     tweedAssessment,
+    jarabakRatioPct,
+    betaAngleEstimate,
     witsAnbConsistent,
     witsAnbMessage,
     pathway,
     pathwayRationale,
     pathwayReference,
+    treatmentPlan,
     alerts,
     casePresentation,
     vivaQAs,
@@ -1138,12 +1313,24 @@ function buildCompensationInference(
       reference: 'Björk A (1947); Jarabak JR & Fizzell JA (1972); Enlow DH, Essentials of Facial Growth',
     });
   } else {
+    const saddleNote =
+      saddleDev > 4
+        ? `Saddle angle is obtuse (${v.saddleAngle}°, norm 123° ± 5°), which seats the glenoid fossa posteriorly and predisposes to a Class II mandible`
+        : saddleDev < -4
+        ? `Saddle angle is acute (${v.saddleAngle}°, norm 123° ± 5°), which seats the glenoid fossa anteriorly and predisposes to a Class III mandible`
+        : `Saddle angle is normal (${v.saddleAngle}°, norm 123° ± 5°), placing the glenoid fossa in a balanced anteroposterior position`;
+    const artNote =
+      artDev > 4
+        ? `Articular angle is also obtuse (${v.articularAngle}°, norm 143° ± 6°), angling the ramus backward`
+        : artDev < -4
+        ? `Articular angle is also acute (${v.articularAngle}°, norm 143° ± 6°), angling the ramus forward`
+        : `Articular angle stays normal (${v.articularAngle}°, norm 143° ± 6°), keeping the ramus neutrally angled`;
     skeletalToSkeletal.push({
       id: 's2s-saddle-art',
       angleLabel: `Saddle (${v.saddleAngle}°) & Articular (${v.articularAngle}°) Relationship`,
       driverJaw: 'Cranial Base & Condylar-Ramal Axis',
       effect: 'Balanced',
-      detail: `Cranial base flexure (Saddle ${v.saddleAngle}°, norm 123° ± 5°) and ramal angulation to posterior cranial base (Articular ${v.articularAngle}°, norm 143° ± 6°) remain proportional without one flexing to offset the other.`,
+      detail: `${saddleNote}. ${artNote}. Because neither angle bends in the opposite direction to cancel the other out, there is no cranial-base-to-ramus compensation here.`,
       reference: 'Björk A (1947); Jarabak JR & Fizzell JA (1972); Rakosi T (1982)',
     });
   }
@@ -1667,53 +1854,53 @@ function computeSteinerStickAnalysis(
     return Number.isInteger(r) ? `${r}` : r.toFixed(1);
   };
 
-  // One plain sentence per tooth. Millimetres and degrees stay separate.
-  let u1PlanAction = 'Keep upper tooth';
+  // Orthodontic plan per incisor (clear orthodontic terms + easy clinical meaning)
+  let u1PlanAction = 'Maintain U1 position';
   let u1PlanInference = '';
   if (Math.abs(deltaU1Mm) < 0.75 && Math.abs(deltaU1Deg) < 2.5) {
-    u1PlanAction = 'Keep upper tooth';
-    u1PlanInference = `Upper tooth is already at the goal: ${mmText(planned.u1NaMm)} mm forward, ${mmText(planned.u1NaDeg)}° tilt.`;
+    u1PlanAction = 'Maintain U1 position';
+    u1PlanInference = `Upper incisor (U1–NA) is already on Steiner's target (${mmText(planned.u1NaMm)} mm / ${mmText(planned.u1NaDeg)}°), so no sagittal or torque change is needed.`;
   } else if (deltaU1Mm <= -0.75) {
     const retractAmt = Math.abs(deltaU1Mm);
     const tiltNote =
       deltaU1Deg < -1
-        ? ` Also reduce the tilt by ${mmText(Math.abs(deltaU1Deg))}°.`
+        ? ` Add ${mmText(Math.abs(deltaU1Deg))}° lingual crown torque (upright the crown).`
         : deltaU1Deg > 1
-        ? ` Also increase the tilt by ${mmText(deltaU1Deg)}°.`
+        ? ` Maintain ${mmText(deltaU1Deg)}° labial root/crown torque so U1 does not over-upright.`
         : '';
-    u1PlanAction = `Move upper tooth back ${mmText(retractAmt)} mm`;
-    u1PlanInference = `Upper tooth is ${mmText(current.u1NaMm)} mm forward. Goal is ${mmText(planned.u1NaMm)} mm. Move it back ${mmText(retractAmt)} mm.${tiltNote}${
-      v.nla > 110 ? ' The nose-lip angle is already wide, so watch the upper lip.' : ''
+    u1PlanAction = `Retract U1 by ${mmText(retractAmt)} mm`;
+    u1PlanInference = `U1–NA is ${mmText(current.u1NaMm)} mm vs Steiner target ${mmText(planned.u1NaMm)} mm — retract U1 bodily by ${mmText(retractAmt)} mm toward the NA line.${tiltNote}${
+      v.nla > 110 ? ' Nasolabial angle is already obtuse, so monitor upper lip support.' : ''
     }`;
   } else {
     const advAmt = Math.abs(deltaU1Mm);
-    u1PlanAction = `Move upper tooth forward ${mmText(advAmt)} mm`;
-    u1PlanInference = `Upper tooth is ${mmText(current.u1NaMm)} mm forward. Goal is ${mmText(planned.u1NaMm)} mm. Bring it forward ${mmText(advAmt)} mm.`;
+    u1PlanAction = `Advance U1 by ${mmText(advAmt)} mm`;
+    u1PlanInference = `U1–NA is ${mmText(current.u1NaMm)} mm vs Steiner target ${mmText(planned.u1NaMm)} mm — procline/advance U1 by ${mmText(advAmt)} mm to restore upper lip support and sagittal balance.`;
   }
 
-  let l1PlanAction = 'Keep lower tooth';
+  let l1PlanAction = 'Maintain L1 position';
   let l1PlanInference = '';
   const chinNote =
     v.pogNb < compL1Mm - 0.5
-      ? ` Chin is small (${mmText(v.pogNb)} mm), so the lower-tooth goal is set back to match it.`
+      ? ` Chin prominence (Pog–NB ${mmText(v.pogNb)} mm) is small, so Holdaway 1:1 balance sets L1 slightly back to match the chin.`
       : v.pogNb > compL1Mm + 0.5
-      ? ` Chin is strong (${mmText(v.pogNb)} mm), so the lower tooth can sit slightly further forward.`
-      : '';
+      ? ` Chin prominence (Pog–NB ${mmText(v.pogNb)} mm) is strong, allowing L1 to sit slightly further forward in Holdaway 1:1 balance.`
+      : ' Matches Holdaway 1:1 chin–incisor balance (L1–NB ≈ Pog–NB).';
 
   if (Math.abs(deltaL1Mm) < 0.75 && Math.abs(deltaL1Deg) < 2.5) {
-    l1PlanAction = 'Keep lower tooth';
-    l1PlanInference = `Lower tooth is already at the goal: ${mmText(planned.l1NbMm)} mm forward, ${mmText(planned.l1NbDeg)}° tilt.${chinNote}`;
+    l1PlanAction = 'Maintain L1 position';
+    l1PlanInference = `Lower incisor (L1–NB) is already at Steiner's target (${mmText(planned.l1NbMm)} mm / ${mmText(planned.l1NbDeg)}°).${chinNote}`;
   } else if (deltaL1Mm <= -0.75) {
     const retractAmt = Math.abs(deltaL1Mm);
-    l1PlanAction = `Move lower tooth back ${mmText(retractAmt)} mm`;
-    l1PlanInference = `Lower tooth is ${mmText(current.l1NbMm)} mm forward. Goal is ${mmText(planned.l1NbMm)} mm. Move it back ${mmText(retractAmt)} mm.${chinNote}${
-      retractAmt > 3 ? ' More than 3 mm back may meet the bone limit.' : ''
+    l1PlanAction = `Retract & upright L1 by ${mmText(retractAmt)} mm`;
+    l1PlanInference = `L1–NB is ${mmText(current.l1NbMm)} mm vs Steiner target ${mmText(planned.l1NbMm)} mm — retract/upright L1 by ${mmText(retractAmt)} mm over basal bone.${chinNote}${
+      retractAmt > 3 ? ' Retraction > 3 mm approaches the lingual symphyseal cortical plate limit.' : ''
     }`;
   } else {
     const advAmt = Math.abs(deltaL1Mm);
-    l1PlanAction = `Move lower tooth forward ${mmText(advAmt)} mm`;
-    l1PlanInference = `Lower tooth is ${mmText(current.l1NbMm)} mm forward. Goal is ${mmText(planned.l1NbMm)} mm. Bring it forward ${mmText(advAmt)} mm.${chinNote}${
-      v.impa > 100 || advAmt > 3 ? ' Check the bone in front of the lower tooth before moving it forward.' : ''
+    l1PlanAction = `Advance & procline L1 by ${mmText(advAmt)} mm`;
+    l1PlanInference = `L1–NB is ${mmText(current.l1NbMm)} mm vs Steiner target ${mmText(planned.l1NbMm)} mm — advance L1 by ${mmText(advAmt)} mm.${chinNote}${
+      v.impa > 100 || advAmt > 3 ? ' Verify labial symphyseal bone thickness before proclining L1.' : ''
     }`;
   }
 

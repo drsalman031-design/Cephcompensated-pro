@@ -52,6 +52,25 @@ export function SteinerSticksPanel({ steiner }: SteinerSticksPanelProps) {
         </div>
       </div>
 
+      <div className="grid grid-cols-1 gap-3 sm:grid-cols-3">
+        <SteinerChevronCard
+          title="1. Current"
+          data={current}
+          subtitle="Present tracing"
+        />
+        <SteinerChevronCard
+          title={`2. ANB Compromise (${showNum(current.anb)}°)`}
+          data={anbCompromise}
+          subtitle="Steiner acceptable compromise"
+        />
+        <SteinerChevronCard
+          title="3. Planned Incisor Position"
+          data={planned}
+          subtitle={`U1 ${signedDelta(steiner.deltaU1Mm)} mm · L1 ${signedDelta(steiner.deltaL1Mm)} mm`}
+          emphasis
+        />
+      </div>
+
       <div className="overflow-x-auto">
         <table className="w-full min-w-[520px] border-collapse text-left text-xs">
           <thead>
@@ -174,6 +193,85 @@ function PlainCard({
       <div className="text-[11px] font-bold uppercase tracking-wide text-slate-500">{title}</div>
       <p className="mt-1.5 text-xs leading-relaxed text-slate-800">{lines[0]}</p>
       <p className="mt-1 text-xs leading-relaxed text-slate-600">{lines[1]}</p>
+    </div>
+  );
+}
+
+function signedDelta(n: number): string {
+  const r = Math.round(n * 10) / 10;
+  if (Math.abs(r) < 0.05) return '0';
+  const body = Number.isInteger(Math.abs(r)) ? `${Math.abs(r)}` : Math.abs(r).toFixed(1);
+  return r > 0 ? `+${body}` : `-${body}`;
+}
+
+function SteinerChevronCard({
+  title,
+  subtitle,
+  data,
+  emphasis = false,
+}: {
+  title: string;
+  subtitle: string;
+  data: SteinerStickAnalysis['current'];
+  emphasis?: boolean;
+}) {
+  const stroke = emphasis ? '#0F766E' : '#64748B';
+  return (
+    <div
+      className={`rounded-lg border p-3 ${
+        emphasis ? 'border-teal-700/35 bg-teal-50/45' : 'border-slate-200 bg-slate-50/55'
+      }`}
+    >
+      <div className="text-[11px] font-bold text-slate-800">{title}</div>
+      <div className="text-[10px] font-medium text-slate-500">{subtitle}</div>
+      <svg
+        viewBox="0 0 180 112"
+        className="mt-2 h-28 w-full"
+        role="img"
+        aria-label={`${title} Steiner chevron`}
+      >
+        {/* Classic Steiner Chevron (<) + horizontal reference bar */}
+        <polyline
+          points="132,18 68,52 132,86"
+          fill="none"
+          stroke={stroke}
+          strokeWidth="1.8"
+          strokeLinejoin="round"
+        />
+        <line x1="68" y1="52" x2="146" y2="52" stroke={stroke} strokeWidth="1.2" strokeDasharray="3 2" />
+
+        {/* ANB at chevron apex */}
+        <text x="58" y="55" textAnchor="end" className="fill-slate-800 font-mono text-[10px] font-bold">
+          ANB {showNum(data.anb)}°
+        </text>
+
+        {/* Upper Incisor (U1-NA): mm & degrees */}
+        <text x="96" y="24" textAnchor="end" className="fill-slate-700 font-mono text-[10px] font-semibold">
+          {showNum(data.u1NaMm)} mm
+        </text>
+        <text x="136" y="24" textAnchor="start" className="fill-teal-800 font-mono text-[10px] font-semibold">
+          {showNum(data.u1NaDeg)}°
+        </text>
+        <text x="108" y="12" textAnchor="middle" className="fill-slate-400 font-mono text-[8px]">
+          U1–NA
+        </text>
+
+        {/* Lower Incisor (L1-NB): mm & degrees */}
+        <text x="96" y="84" textAnchor="end" className="fill-slate-700 font-mono text-[10px] font-semibold">
+          {showNum(data.l1NbMm)} mm
+        </text>
+        <text x="136" y="84" textAnchor="start" className="fill-teal-800 font-mono text-[10px] font-semibold">
+          {showNum(data.l1NbDeg)}°
+        </text>
+        <text x="108" y="100" textAnchor="middle" className="fill-slate-400 font-mono text-[8px]">
+          L1–NB
+        </text>
+
+        {/* Chin (Pog-NB) */}
+        <text x="14" y="102" textAnchor="start" className="fill-slate-600 font-mono text-[9px] font-medium">
+          Pog–NB {showNum(data.pogNbMm)} mm
+        </text>
+      </svg>
     </div>
   );
 }

@@ -49,8 +49,14 @@ export function DiagnosticEnginePanel({
         </div>
       </div>
 
-      {/* 2. Dual Compensation Index Meters (Numeric summary only — zero repeated prose) */}
-      <div className="grid grid-cols-1 gap-3.5 sm:grid-cols-2">
+      {/* 2. Triple Compensation Index Meters (Numeric summary only — zero repeated prose) */}
+      <div className="grid grid-cols-1 gap-3.5 sm:grid-cols-3">
+        <GaugeCard
+          title="Skeletal Compensation Index"
+          value={diagnosis.skeletalCompensationIndex}
+          accentColor="#6366F1"
+          subMeta={`ANB ${values.anb}° · FMA ${values.fma}° · Björk ${compensationInference.bjorkSum}°`}
+        />
         <GaugeCard
           title="Dental Compensation Index"
           value={diagnosis.dentalCompensationIndex}
@@ -70,7 +76,7 @@ export function DiagnosticEnginePanel({
         <div>
           <h3 className="text-sm font-bold text-slate-900">What is compensating?</h3>
           <p className="text-[11px] text-slate-500">
-            One short line per finding. Open a line if you want the full note.
+            Full point-wise breakdown of skeletal, dental, and soft tissue compensation.
           </p>
         </div>
 
@@ -104,6 +110,16 @@ export function DiagnosticEnginePanel({
           <p className="mt-1.5 text-xs leading-relaxed text-slate-700">
             {diagnosis.pathwayRationale}
           </p>
+          <div className="mt-3 rounded-lg border border-teal-700/15 bg-white/80 p-3">
+            <div className="text-[11px] font-bold uppercase tracking-wide text-[#0F766E]">
+              Best Suggested Treatment Plan (Case-Specific)
+            </div>
+            <ul className="mt-1.5 list-disc space-y-1 pl-4 text-xs leading-relaxed text-slate-700">
+              {diagnosis.treatmentPlan.map((step, idx) => (
+                <li key={idx}>{step}</li>
+              ))}
+            </ul>
+          </div>
           <div className="mt-2.5 flex items-start gap-1.5 border-t border-teal-700/10 pt-2 text-[11px] text-teal-900/80">
             <BookOpen className="mt-0.5 h-3.5 w-3.5 shrink-0 text-[#117F73]" aria-hidden="true" />
             <span>
@@ -166,11 +182,13 @@ export function DiagnosticEnginePanel({
   );
 }
 
-function firstSentence(detail: string): string {
-  const cleaned = detail.replace(/\s*\([^)]*\)/g, '').replace(/\s+/g, ' ').trim();
-  const sentence = cleaned.split(/(?<=[.!?])\s+/)[0] ?? cleaned;
-  if (sentence.length <= 180) return sentence;
-  return `${sentence.slice(0, 176).replace(/\s+\S*$/, '')}…`;
+function splitToPoints(detail: string): string[] {
+  return detail
+    .replace(/\s+/g, ' ')
+    .trim()
+    .split(/(?<=[.!?])\s+/)
+    .map((s) => s.trim())
+    .filter(Boolean);
 }
 
 function PointWiseSection({
@@ -183,15 +201,20 @@ function PointWiseSection({
   items: PointWiseItem[];
 }) {
   return (
-    <div className="space-y-2.5">
-      <div className="flex flex-wrap items-baseline justify-between gap-2">
-        <h4 className="text-xs font-bold text-[#117F73]">{title}</h4>
-        <span className="font-mono text-[11px] tabular-nums text-slate-500">{meta}</span>
+    <div className="space-y-3">
+      <div className="flex flex-col items-center justify-center rounded-lg border border-teal-700/20 bg-teal-50/70 px-3 py-2 text-center">
+        <h4 className="text-xs font-extrabold uppercase tracking-wide text-[#0F766E] sm:text-sm">
+          {title}
+        </h4>
+        <span className="mt-0.5 font-mono text-[11px] font-medium tabular-nums text-slate-600">
+          {meta}
+        </span>
       </div>
 
       <ol className="space-y-2">
         {items.map((item, idx) => {
           const badge = getPointEffectBadge(item.effect);
+          const points = splitToPoints(item.detail);
           return (
             <li
               key={item.id}
@@ -209,17 +232,11 @@ function PointWiseSection({
               <div className="mt-1 text-[11px] font-medium text-slate-500">
                 Driven by <span className="text-slate-800">{item.driverJaw}</span>
               </div>
-              <p className="mt-1.5 text-xs leading-relaxed text-slate-700">
-                {firstSentence(item.detail)}
-              </p>
-              {item.detail.length > firstSentence(item.detail).length + 12 && (
-                <details className="mt-1.5">
-                  <summary className="cursor-pointer text-[11px] font-semibold text-[#117F73]">
-                    Full note
-                  </summary>
-                  <p className="mt-1 text-xs leading-relaxed text-slate-600">{item.detail}</p>
-                </details>
-              )}
+              <ul className="mt-2 space-y-1 pl-4 text-xs leading-relaxed text-slate-700 list-disc">
+                {points.map((pt, pIdx) => (
+                  <li key={pIdx}>{pt}</li>
+                ))}
+              </ul>
               <div className="mt-2 flex items-start gap-1.5 border-t border-slate-200/70 pt-1.5 text-[11px] text-slate-500">
                 <BookOpen className="mt-0.5 h-3 w-3 shrink-0 text-[#117F73]" aria-hidden="true" />
                 <span>

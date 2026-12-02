@@ -1,12 +1,21 @@
-import { useMemo, useRef, useState } from 'react';
-import { Eye, EyeOff, Minus, Plus, SlidersHorizontal, X } from 'lucide-react';
+import { useEffect, useMemo, useRef, useState } from 'react';
+import { Eye, EyeOff, Minus, Plus, RotateCcw, SlidersHorizontal, Sparkles, X } from 'lucide-react';
 import { AnatomicalStructure, CephParamKey, CephValues } from '../types/ceph';
+import { SurgicalVtoPdfData } from '../utils/pdfReport';
+import {
+  DEFAULT_SURGICAL_VTO,
+  SurgicalVtoPlan,
+  applySurgicalVtoToValues,
+  buildSurgicalVtoInference,
+  suggestIdealSurgicalVto,
+} from '../utils/surgicalVto';
 
 interface CephalogramVisualizerProps {
   values: CephValues;
   selectedStructure: AnatomicalStructure;
   onSelectStructure: (s: AnatomicalStructure) => void;
   onUpdateParam: (key: CephParamKey, nextVal: number) => void;
+  onSurgicalVtoChange?: (data: SurgicalVtoPdfData | null) => void;
 }
 
 interface Point {
@@ -56,11 +65,14 @@ export function CephalogramVisualizer({
   selectedStructure,
   onSelectStructure,
   onUpdateParam,
+  onSurgicalVtoChange,
 }: CephalogramVisualizerProps) {
   const [showPlanes, setShowPlanes] = useState(true);
   const [showELine, setShowELine] = useState(true);
   const [showLandmarks, setShowLandmarks] = useState(true);
   const [showAxes, setShowAxes] = useState(true);
+  const [maxillaVerticalMm, setMaxillaVerticalMm] = useState(0);
+  const [vtoPlan, setVtoPlan] = useState<SurgicalVtoPlan>(DEFAULT_SURGICAL_VTO);
   const jawDrag = useRef<{
     x: number;
     y: number;
@@ -69,24 +81,33 @@ export function CephalogramVisualizer({
     moved: boolean;
   } | null>(null);
 
-  const geo = useMemo(() => {
+  const effectiveValues = useMemo(
+    () => (vtoPlan.enabled ? applySurgicalVtoToValues(values, vtoPlan) : values),
+    [values, vtoPlan]
+  );
+
+  const activeMaxVertMm = vtoPlan.enabled ? vtoPlan.leFortVertMm : maxillaVerticalMm;
+  const activeGenioMm = vtoPlan.enabled ? vtoPlan.genioApMm : 0;
+
+  const computeGeo = (vals: CephValues, maxVertMm: number, genioMm: number) => {
     // Fixed cranial landmarks (screen coordinates: +x anterior/right, +y inferior/down)
     const S: Point = { x: 140, y: 102 };
     const N: Point = { x: 356, y: 74 }; // ~7.38° upward anteriorly
     const Po: Point = { x: 104, y: 140 };
     const Or: Point = { x: 334, y: 140 }; // FH horizontal at y=140
 
-    // Maxilla driven by SNA (norm 82°)
-    const snaShift = (values.sna - 82) * 4.2;
-    const PNS: Point = { x: 216 + snaShift * 0.2, y: 202 };
-    const ANS: Point = { x: 362 + snaShift * 1.05, y: 199 };
-    const A: Point = { x: 346 + snaShift, y: 221 };
-    const Pr: Point = { x: 352 + snaShift * 1.02, y: 240 };
+    // Maxilla driven by SNA (norm 82°) + vertical impaction/downgraft offset
+    const snaShift = (vals.sna - 82) * 4.2;
+    const maxVertShift = maxVertMm * 2.6;
+    const PNS: Point = { x: 216 + snaShift * 0.2, y: 202 + maxVertShift };
+    const ANS: Point = { x: 362 + snaShift * 1.05, y: 199 + maxVertShift };
+    const A: Point = { x: 346 + snaShift, y: 221 + maxVertShift };
+    const Pr: Point = { x: 352 + snaShift * 1.02, y: 240 + maxVertShift };
 
     // Mandible hinges at the condyle. Rest pose is FMA 25° and SNB 80°, shifted so the incisors meet.
     const snAngleDeg = (Math.atan2(N.y - S.y, N.x - S.x) * 180) / Math.PI; // -7.38
-    const arDirRad = degToRad(snAngleDeg + values.saddleAngle);
-    const pcbPx = values.postCranialBase * 2.05;
+    const arDirRad = degToRad(snAngleDeg + vals.saddleAngle);
+    const pcbPx = vals.postCranialBase * 2.05;
     const Ar: Point = {
       x: S.x + Math.cos(arDirRad) * pcbPx,
       y: S.y + Math.sin(arDirRad) * pcbPx,
@@ -96,8 +117,9 @@ export function CephalogramVisualizer({
     const restFmaRad = degToRad(25);
     const restMeSpanX = 192;
     const restBaseMeY = 262 + restMeSpanX * Math.tan(restFmaRad);
-    const bodySpanX = 192 + (values.mandibularLength - 71) * 2.1;
-    const gonialShiftX = (values.gonialAngle - 130) * 0.7;
+    const bodySpanX = 192 + (vals.mandibularLength - 71) * 2.1;
+    const gonialShiftX = (vals.gonialAngle - 130) * 0.7;
+    const genioShiftPx = genioMm * 2.4;
     let Me: Point = {
       x: 138 + restMeSpanX + 8,
       y: restBaseMeY - 14,
@@ -106,17 +128,17 @@ export function CephalogramVisualizer({
       x: Me.x - bodySpanX + gonialShiftX,
       y: Me.y - (bodySpanX - gonialShiftX) * Math.tan(restFmaRad),
     };
-    let Pog: Point = { x: Me.x + 14, y: Me.y - 24 };
-    let Gn: Point = { x: Me.x + 9, y: Me.y - 6 };
+    let Pog: Point = { x: Me.x + 14 + genioShiftPx, y: Me.y - 24 };
+    let Gn: Point = { x: Me.x + 9 + genioShiftPx * 0.8, y: Me.y - 6 };
     let B: Point = { x: Me.x + 4, y: Me.y - 54 };
     let Id: Point = { x: Me.x + 8, y: Me.y - 72 };
 
-    const openDeg = values.fma - 25;
-    const apShift = (values.snb - 80) * 4.2;
-    const tipOffsetX = (fma: number) => Math.cos(degToRad(-180 + fma + values.impa)) * 20 - 1;
+    const openDeg = vals.fma - 25;
+    const apShift = (vals.snb - 80) * 4.2;
+    const tipOffsetX = (fma: number) => Math.cos(degToRad(-180 + fma + vals.impa)) * 20 - 1;
     const sagittalTipX = Id.x + tipOffsetX(25);
     const rotatedId = rotateAround(Id, Co, openDeg);
-    const keepSagittal = sagittalTipX - (rotatedId.x + tipOffsetX(values.fma));
+    const keepSagittal = sagittalTipX - (rotatedId.x + tipOffsetX(vals.fma));
     const swingJaw = (point: Point): Point => {
       const swung = rotateAround(point, Co, openDeg);
       return { x: swung.x + keepSagittal + apShift, y: swung.y };
@@ -129,12 +151,10 @@ export function CephalogramVisualizer({
     Id = swingJaw(Id);
 
     // Upper Incisor (U1)
-    // N->S direction in screen coords is ~172.62 deg
     const nToSDeg = snAngleDeg + 180; // 172.62
-    const u1DirDeg = nToSDeg - values.u1Sn; // Apex -> Incisal Edge
+    const u1DirDeg = nToSDeg - vals.u1Sn; // Apex -> Incisal Edge
     const u1Rad = degToRad(u1DirDeg);
 
-    // Anchor U1 mid-alveolar neck near Pr
     const u1Neck: Point = { x: Pr.x - 1, y: Pr.y - 4 };
     const u1Apex: Point = {
       x: u1Neck.x - Math.cos(u1Rad) * 24,
@@ -147,8 +167,7 @@ export function CephalogramVisualizer({
     const u1Perp = { x: -Math.sin(u1Rad), y: Math.cos(u1Rad) };
 
     // Lower Incisor (L1)
-    // Me->Go in screen coords is (-180 + fma)
-    const l1DirDeg = -180 + values.fma + values.impa; // Apex -> Incisal Edge
+    const l1DirDeg = -180 + vals.fma + vals.impa; // Apex -> Incisal Edge
     const l1Rad = degToRad(l1DirDeg);
     const l1Neck: Point = { x: Id.x - 1, y: Id.y + 3 };
     const l1Tip: Point = {
@@ -167,9 +186,8 @@ export function CephalogramVisualizer({
     const biteLabel =
       overbiteMm < -0.5 ? 'Open bite' : overbiteMm < 0.5 ? 'Edge to edge' : overbiteMm > 4 ? 'Deep bite' : 'Normal overlap';
     const upperMolarCusp: Point = { x: u1Tip.x - 84, y: u1Tip.y + 1 };
-    const lowerMolarCusp: Point = { x: upperMolarCusp.x + (values.snb - 80) * 4.2, y: l1Tip.y + 6 };
+    const lowerMolarCusp: Point = { x: upperMolarCusp.x + (vals.snb - 80) * 4.2, y: l1Tip.y + 6 };
 
-    // Extended axis intersections with SN and MP
     const u1SnCross =
       lineIntersection(S, N, u1Tip, u1Apex) ?? {
         x: u1Apex.x - Math.cos(u1Rad) * 130,
@@ -185,7 +203,7 @@ export function CephalogramVisualizer({
     const GPrime: Point = { x: 372, y: 50 };
     const NPrime: Point = { x: 371, y: 76 };
     const Prn: Point = {
-      x: 425 + (values.softTissueConvexity - 12) * 0.25,
+      x: 425 + (vals.softTissueConvexity - 12) * 0.25,
       y: 174,
     };
     const PogPrime: Point = {
@@ -193,11 +211,9 @@ export function CephalogramVisualizer({
       y: Pog.y + 2,
     };
 
-    // E-Line unit normal pointing anteriorly (rightward)
     const eVecX = PogPrime.x - Prn.x;
     const eVecY = PogPrime.y - Prn.y;
     const eLen = Math.hypot(eVecX, eVecY) || 1;
-    // Outward normal (to the right of Prn->PogPrime vector in screen coords: ( -dy, dx )? wait: Prn=(425,174), Pog'=(360,310) -> eVec=(-65, +136). Rightward normal is (+eVecY, -eVecX) = (+136, +65)!)
     const eNormal: Point = { x: eVecY / eLen, y: -eVecX / eLen };
 
     const pxPerMm = 2.6;
@@ -205,25 +221,23 @@ export function CephalogramVisualizer({
       x:
         382 +
         snaShift * 0.65 +
-        (values.uLipThickness - 15) * 0.55 -
-        (values.nla - 102) * 0.15,
-      y: 199,
+        (vals.uLipThickness - 15) * 0.55 -
+        (vals.nla - 102) * 0.15,
+      y: 199 + maxVertShift * 0.45,
     };
 
-    // Ls positioned accurately relative to E-line at upper lip level
     const lsBaseY = Math.max(Sn.y + 18, Math.min(u1Tip.y - 2, Sn.y + 28));
     const lsOnE = pointOnLineAtY(Prn, PogPrime, lsBaseY);
     const Ls: Point = {
-      x: lsOnE.x + eNormal.x * (values.uLipE * pxPerMm),
-      y: lsOnE.y + eNormal.y * (values.uLipE * pxPerMm),
+      x: lsOnE.x + eNormal.x * (vals.uLipE * pxPerMm),
+      y: lsOnE.y + eNormal.y * (vals.uLipE * pxPerMm),
     };
 
-    // Li positioned accurately relative to E-line at lower lip level
     const liBaseY = Math.max(lsBaseY + 18, l1Tip.y + 8);
     const liOnE = pointOnLineAtY(Prn, PogPrime, liBaseY);
     const Li: Point = {
-      x: liOnE.x + eNormal.x * (values.lLipE * pxPerMm),
-      y: liOnE.y + eNormal.y * (values.lLipE * pxPerMm),
+      x: liOnE.x + eNormal.x * (vals.lLipE * pxPerMm),
+      y: liOnE.y + eNormal.y * (vals.lLipE * pxPerMm),
     };
 
     const stomionY = (Ls.y + Li.y) / 2;
@@ -237,58 +251,56 @@ export function CephalogramVisualizer({
       y: Me.y + 13,
     };
 
-    // Columella point tuned by Nasolabial Angle
-    const nlaOffset = (102 - values.nla) * 0.25;
+    const nlaOffset = (102 - vals.nla) * 0.25;
     const columella: Point = {
       x: Sn.x + 14 + nlaOffset,
       y: Sn.y - 8,
     };
 
     return {
-      S,
-      N,
-      Po,
-      Or,
-      PNS,
-      ANS,
-      A,
-      Pr,
-      Ar,
-      Co,
-      Go,
-      Me,
-      Gn,
-      Pog,
-      B,
-      Id,
-      u1Tip,
-      u1Apex,
-      u1Neck,
-      u1Perp,
-      u1SnCross,
-      l1Tip,
-      l1Apex,
-      l1Neck,
-      l1Perp,
-      l1MpCross,
-      GPrime,
-      NPrime,
-      Prn,
-      columella,
-      Sn,
-      Ls,
+      S, N, Po, Or, PNS, ANS, A, Pr, Ar, Co, Go, Me, Gn, Pog, B, Id,
+      u1Tip, u1Apex, u1Neck, u1Perp, u1SnCross,
+      l1Tip, l1Apex, l1Neck, l1Perp, l1MpCross,
+      GPrime, NPrime, Prn, columella, Sn, Ls,
       stomion: { x: stomionX, y: stomionY },
-      Li,
-      BPrime,
-      PogPrime,
-      MePrime,
-      overjetMm,
-      overbiteMm,
-      biteLabel,
-      upperMolarCusp,
-      lowerMolarCusp,
+      Li, BPrime, PogPrime, MePrime,
+      overjetMm, overbiteMm, biteLabel, upperMolarCusp, lowerMolarCusp,
     };
-  }, [values]);
+  };
+
+  const geo = useMemo(
+    () => computeGeo(effectiveValues, activeMaxVertMm, activeGenioMm),
+    [effectiveValues, activeMaxVertMm, activeGenioMm]
+  );
+
+  const preOpGeo = useMemo(
+    () => (vtoPlan.enabled && vtoPlan.showGhost ? computeGeo(values, 0, 0) : null),
+    [values, vtoPlan.enabled, vtoPlan.showGhost]
+  );
+
+  useEffect(() => {
+    if (!onSurgicalVtoChange) return;
+    if (!vtoPlan.enabled) {
+      onSurgicalVtoChange(null);
+      return;
+    }
+    onSurgicalVtoChange({
+      postValues: effectiveValues,
+      overjetMm: geo.overjetMm,
+      overbiteMm: geo.overbiteMm,
+      leFortApMm: vtoPlan.leFortApMm,
+      leFortVertMm: vtoPlan.leFortVertMm,
+      bssoApMm: vtoPlan.bssoApMm,
+      genioApMm: vtoPlan.genioApMm,
+      inferencePoints: buildSurgicalVtoInference(
+        values,
+        effectiveValues,
+        vtoPlan,
+        geo.overjetMm,
+        geo.overbiteMm
+      ),
+    });
+  }, [onSurgicalVtoChange, vtoPlan, values, effectiveValues, geo.overjetMm, geo.overbiteMm]);
 
   const toggleSelect = (s: AnatomicalStructure) => {
     onSelectStructure(selectedStructure === s ? null : s);
@@ -359,6 +371,18 @@ export function CephalogramVisualizer({
             onClick={() => setShowLandmarks((p) => !p)}
             label="Landmarks"
           />
+          <button
+            type="button"
+            onClick={() => setVtoPlan((p) => ({ ...p, enabled: !p.enabled }))}
+            className={`inline-flex items-center gap-1 rounded-md border px-2 py-1 text-[11px] font-semibold transition-colors cursor-pointer ${
+              vtoPlan.enabled
+                ? 'border-indigo-700/30 bg-indigo-600 text-white shadow-xs'
+                : 'border-indigo-200 bg-indigo-50/70 text-indigo-800 hover:bg-indigo-100'
+            }`}
+          >
+            <Sparkles className="h-3 w-3" aria-hidden="true" />
+            Surgical VTO
+          </button>
         </div>
       </div>
 
@@ -403,6 +427,33 @@ export function CephalogramVisualizer({
           />
           {/* Ear Canal Porion Circle */}
           <circle cx={geo.Po.x} cy={geo.Po.y + 6} r="7" fill="none" stroke="#94A3B8" strokeWidth="1.3" />
+
+          {/* Pre-Op Ghost Overlay (when Surgical VTO is active) */}
+          {preOpGeo && (
+            <g className="pointer-events-none" opacity="0.45">
+              <path
+                d={`M ${preOpGeo.PNS.x} ${preOpGeo.PNS.y} L ${preOpGeo.ANS.x} ${preOpGeo.ANS.y} Q ${preOpGeo.A.x + 3} ${preOpGeo.A.y - 6}, ${preOpGeo.A.x} ${preOpGeo.A.y} Q ${preOpGeo.A.x + 1} ${preOpGeo.Pr.y - 6}, ${preOpGeo.Pr.x} ${preOpGeo.Pr.y} L ${preOpGeo.Pr.x - 16} ${preOpGeo.Pr.y + 1} Q ${preOpGeo.PNS.x + 48} ${preOpGeo.PNS.y + 22}, ${preOpGeo.PNS.x} ${preOpGeo.PNS.y} Z`}
+                fill="none"
+                stroke="#64748B"
+                strokeWidth="1.2"
+                strokeDasharray="4 3"
+              />
+              <path
+                d={`M ${preOpGeo.Co.x} ${preOpGeo.Co.y} Q ${preOpGeo.Co.x - 6} ${preOpGeo.Co.y + 45}, ${preOpGeo.Go.x} ${preOpGeo.Go.y} L ${preOpGeo.Me.x} ${preOpGeo.Me.y} Q ${preOpGeo.Gn.x + 4} ${preOpGeo.Gn.y + 4}, ${preOpGeo.Pog.x} ${preOpGeo.Pog.y} Q ${preOpGeo.B.x + 3} ${preOpGeo.B.y + 14}, ${preOpGeo.B.x} ${preOpGeo.B.y} L ${preOpGeo.Id.x} ${preOpGeo.Id.y} L ${preOpGeo.Id.x - 13} ${preOpGeo.Id.y + 2} Q ${preOpGeo.B.x - 12} ${preOpGeo.B.y + 22}, ${preOpGeo.Me.x - 14} ${preOpGeo.Me.y - 16} L ${preOpGeo.Go.x + 16} ${preOpGeo.Go.y - 18} Q ${preOpGeo.Co.x + 18} ${preOpGeo.Co.y + 38}, ${preOpGeo.Co.x + 12} ${preOpGeo.Co.y} Z`}
+                fill="none"
+                stroke="#64748B"
+                strokeWidth="1.2"
+                strokeDasharray="4 3"
+              />
+              <path
+                d={`M ${preOpGeo.GPrime.x} ${preOpGeo.GPrime.y} Q ${preOpGeo.NPrime.x - 4} ${preOpGeo.NPrime.y - 6}, ${preOpGeo.NPrime.x} ${preOpGeo.NPrime.y} Q ${preOpGeo.NPrime.x + 18} ${preOpGeo.NPrime.y + 42}, ${preOpGeo.Prn.x} ${preOpGeo.Prn.y} Q ${preOpGeo.Prn.x + 4} ${preOpGeo.Prn.y + 12}, ${preOpGeo.columella.x} ${preOpGeo.columella.y} L ${preOpGeo.Sn.x} ${preOpGeo.Sn.y} Q ${preOpGeo.Sn.x + 2} ${preOpGeo.Sn.y + 11}, ${preOpGeo.Ls.x} ${preOpGeo.Ls.y} Q ${preOpGeo.Ls.x + 1} ${preOpGeo.stomion.y - 3}, ${preOpGeo.stomion.x} ${preOpGeo.stomion.y} Q ${preOpGeo.Li.x + 2} ${preOpGeo.stomion.y + 4}, ${preOpGeo.Li.x} ${preOpGeo.Li.y} Q ${preOpGeo.BPrime.x - 2} ${preOpGeo.BPrime.y - 6}, ${preOpGeo.BPrime.x} ${preOpGeo.BPrime.y} Q ${preOpGeo.PogPrime.x + 4} ${preOpGeo.PogPrime.y - 12}, ${preOpGeo.PogPrime.x} ${preOpGeo.PogPrime.y} Q ${preOpGeo.MePrime.x + 12} ${preOpGeo.MePrime.y}, ${preOpGeo.MePrime.x - 48} ${preOpGeo.MePrime.y + 6}`}
+                fill="none"
+                stroke="#94A3B8"
+                strokeWidth="1.2"
+                strokeDasharray="3 3"
+              />
+            </g>
+          )}
 
           {/* Reference Planes */}
           {showPlanes && (
@@ -753,19 +804,19 @@ export function CephalogramVisualizer({
               stroke="#E2E8F0"
             />
             <text x="10" y="18" className="fill-slate-800 font-mono text-[10px] font-semibold">
-              SNA {values.sna}° · SNB {values.snb}° · ANB {values.anb}°
+              SNA {effectiveValues.sna}° · SNB {effectiveValues.snb}° · ANB {effectiveValues.anb}°
             </text>
             <text x="10" y="33" className="fill-slate-800 font-mono text-[10px] font-semibold">
-              FMA {values.fma}° · SN–GoGn {values.snGoGn}°
+              FMA {effectiveValues.fma}° · SN–GoGn {effectiveValues.snGoGn}°
             </text>
             <text x="10" y="48" className="fill-indigo-700 font-mono text-[10px] font-semibold">
-              Björk {Math.round((values.saddleAngle + values.articularAngle + values.gonialAngle) * 10) / 10}° · Go–Me {values.mandibularLength}mm
+              Björk {Math.round((effectiveValues.saddleAngle + effectiveValues.articularAngle + effectiveValues.gonialAngle) * 10) / 10}° · Go–Me {effectiveValues.mandibularLength}mm
             </text>
             <text x="10" y="63" className="fill-teal-800 font-mono text-[10px] font-semibold">
-              U1–SN {values.u1Sn}° · IMPA {values.impa}°
+              U1–SN {effectiveValues.u1Sn}° · IMPA {effectiveValues.impa}°
             </text>
             <text x="10" y="76" className="fill-rose-700 font-mono text-[10px] font-semibold">
-              NLA {values.nla}° · E {values.uLipE}/{values.lLipE}mm
+              NLA {effectiveValues.nla}° · E {effectiveValues.uLipE}/{effectiveValues.lLipE}mm
             </text>
             <text x="10" y="91" className="fill-teal-800 font-mono text-[10px] font-bold">
               OJ {formatMm(geo.overjetMm)} mm · OB {formatMm(geo.overbiteMm)} mm
@@ -796,6 +847,13 @@ export function CephalogramVisualizer({
                     onPlus={() => onUpdateParam('sna', values.sna + 1)}
                     minusText="Set Back"
                     plusText="Advance"
+                  />
+                  <QuickAdjustButton
+                    label={`Up / down (${maxillaVerticalMm > 0 ? `+${maxillaVerticalMm}` : maxillaVerticalMm} mm)`}
+                    onMinus={() => setMaxillaVerticalMm((v) => Math.max(-6, Math.round((v - 0.5) * 10) / 10))}
+                    onPlus={() => setMaxillaVerticalMm((v) => Math.min(6, Math.round((v + 0.5) * 10) / 10))}
+                    minusText="Up"
+                    plusText="Down"
                   />
                   <QuickAdjustButton
                     label={`Wits (${values.wits} mm)`}
@@ -898,6 +956,118 @@ export function CephalogramVisualizer({
               >
                 <X className="h-3.5 w-3.5" />
               </button>
+            </div>
+          </div>
+        )}
+
+        {vtoPlan.enabled && (
+          <div className="no-print mx-2 mb-2 mt-2 rounded-lg border border-indigo-200 bg-indigo-50/60 p-3 text-xs">
+            <div className="flex flex-wrap items-center justify-between gap-2 border-b border-indigo-200/70 pb-2">
+              <div>
+                <span className="font-bold text-indigo-950">Surgical VTO Planner</span>
+                <span className="ml-2 text-[11px] text-indigo-800/80">
+                  Decompensation + Le Fort I + BSSO + Genioplasty (Epker/Proffit ratios)
+                </span>
+              </div>
+              <div className="flex flex-wrap items-center gap-1.5">
+                <button
+                  type="button"
+                  onClick={() => setVtoPlan((p) => ({ ...p, decompensate: !p.decompensate }))}
+                  className={`rounded-md border px-2 py-1 text-[11px] font-semibold cursor-pointer ${
+                    vtoPlan.decompensate
+                      ? 'border-indigo-700/30 bg-indigo-600 text-white'
+                      : 'border-indigo-200 bg-white text-indigo-800'
+                  }`}
+                >
+                  {vtoPlan.decompensate ? 'Decompensated (U1 22° / IMPA 90°)' : 'Decompensate Incisors'}
+                </button>
+                <button
+                  type="button"
+                  onClick={() => setVtoPlan((p) => ({ ...p, showGhost: !p.showGhost }))}
+                  className={`rounded-md border px-2 py-1 text-[11px] font-semibold cursor-pointer ${
+                    vtoPlan.showGhost
+                      ? 'border-slate-300 bg-slate-800 text-white'
+                      : 'border-slate-200 bg-white text-slate-700'
+                  }`}
+                >
+                  {vtoPlan.showGhost ? 'Pre-Op Ghost On' : 'Pre-Op Ghost Off'}
+                </button>
+                <button
+                  type="button"
+                  onClick={() => setVtoPlan(suggestIdealSurgicalVto(values))}
+                  className="inline-flex items-center gap-1 rounded-md border border-teal-700/30 bg-[#117F73] px-2.5 py-1 text-[11px] font-semibold text-white hover:bg-[#0E6A60] cursor-pointer"
+                >
+                  <Sparkles className="h-3 w-3" aria-hidden="true" />
+                  Auto-Solve VTO
+                </button>
+                <button
+                  type="button"
+                  onClick={() => setVtoPlan({ ...DEFAULT_SURGICAL_VTO, enabled: true })}
+                  aria-label="Reset Surgical VTO"
+                  className="inline-flex items-center gap-1 rounded-md border border-slate-200 bg-white px-2 py-1 text-[11px] font-semibold text-slate-700 hover:bg-slate-100 cursor-pointer"
+                >
+                  <RotateCcw className="h-3 w-3" aria-hidden="true" />
+                  Reset
+                </button>
+              </div>
+            </div>
+
+            <div className="mt-2.5 flex flex-wrap gap-2">
+              <QuickAdjustButton
+                label={`Le Fort I AP (${vtoPlan.leFortApMm > 0 ? `+${vtoPlan.leFortApMm}` : vtoPlan.leFortApMm} mm)`}
+                onMinus={() => setVtoPlan((p) => ({ ...p, leFortApMm: Math.max(-8, Math.round((p.leFortApMm - 0.5) * 10) / 10) }))}
+                onPlus={() => setVtoPlan((p) => ({ ...p, leFortApMm: Math.min(10, Math.round((p.leFortApMm + 0.5) * 10) / 10) }))}
+                minusText="Back"
+                plusText="Adv"
+              />
+              <QuickAdjustButton
+                label={`Le Fort I Vert (${vtoPlan.leFortVertMm > 0 ? `+${vtoPlan.leFortVertMm}` : vtoPlan.leFortVertMm} mm)`}
+                onMinus={() => setVtoPlan((p) => ({ ...p, leFortVertMm: Math.max(-6, Math.round((p.leFortVertMm - 0.5) * 10) / 10) }))}
+                onPlus={() => setVtoPlan((p) => ({ ...p, leFortVertMm: Math.min(6, Math.round((p.leFortVertMm + 0.5) * 10) / 10) }))}
+                minusText="Impact"
+                plusText="Down"
+              />
+              <QuickAdjustButton
+                label={`BSSO Mand (${vtoPlan.bssoApMm > 0 ? `+${vtoPlan.bssoApMm}` : vtoPlan.bssoApMm} mm)`}
+                onMinus={() => setVtoPlan((p) => ({ ...p, bssoApMm: Math.max(-12, Math.round((p.bssoApMm - 0.5) * 10) / 10) }))}
+                onPlus={() => setVtoPlan((p) => ({ ...p, bssoApMm: Math.min(12, Math.round((p.bssoApMm + 0.5) * 10) / 10) }))}
+                minusText="Back"
+                plusText="Adv"
+              />
+              <QuickAdjustButton
+                label={`Genioplasty (${vtoPlan.genioApMm > 0 ? `+${vtoPlan.genioApMm}` : vtoPlan.genioApMm} mm)`}
+                onMinus={() => setVtoPlan((p) => ({ ...p, genioApMm: Math.max(-8, Math.round((p.genioApMm - 0.5) * 10) / 10) }))}
+                onPlus={() => setVtoPlan((p) => ({ ...p, genioApMm: Math.min(10, Math.round((p.genioApMm + 0.5) * 10) / 10) }))}
+                minusText="Back"
+                plusText="Adv"
+              />
+            </div>
+
+            <div className="mt-2.5 flex flex-wrap items-center justify-between gap-2 rounded-md border border-indigo-200/70 bg-white px-2.5 py-1.5 font-mono text-[11px] tabular-nums text-slate-800">
+              <span>
+                <span className="font-bold text-indigo-900">Predicted Post-Op:</span>{' '}
+                ANB {effectiveValues.anb}° · Wits {effectiveValues.wits} mm · FMA {effectiveValues.fma}° · Pog–NB {effectiveValues.pogNb} mm
+              </span>
+              <span className="text-teal-800 font-semibold">
+                E-Line {effectiveValues.uLipE}/{effectiveValues.lLipE} mm · NLA {effectiveValues.nla}°
+              </span>
+            </div>
+
+            <div className="mt-2.5 rounded-md border border-indigo-200/70 bg-white/90 p-2.5">
+              <div className="text-[11px] font-bold uppercase tracking-wide text-indigo-900">
+                Surgical VTO Inference (PG Point-Wise Breakdown)
+              </div>
+              <ul className="mt-1.5 list-disc space-y-1 pl-4 text-xs leading-relaxed text-slate-700">
+                {buildSurgicalVtoInference(
+                  values,
+                  effectiveValues,
+                  vtoPlan,
+                  geo.overjetMm,
+                  geo.overbiteMm
+                ).map((point, idx) => (
+                  <li key={idx}>{point}</li>
+                ))}
+              </ul>
             </div>
           </div>
         )}
@@ -1044,8 +1214,8 @@ function QuickAdjustButton({
   plusText: string;
 }) {
   return (
-    <div className="flex items-center gap-1 rounded-md border border-teal-700/20 bg-white px-2 py-1">
-      <span className="mr-1 font-mono text-[11px] font-semibold tabular-nums text-slate-800">
+    <div className="flex shrink-0 items-center gap-1 rounded-md border border-teal-700/20 bg-white px-2 py-1">
+      <span className="mr-1 min-w-[8.25rem] font-mono text-[11px] font-semibold tabular-nums whitespace-nowrap text-slate-800">
         {label}
       </span>
       <button

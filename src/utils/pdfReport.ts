@@ -78,9 +78,22 @@ function pdfSafe(text: string): string {
     .replace(/Δ/g, 'Delta ');
 }
 
+export interface SurgicalVtoPdfData {
+  postValues: CephValues;
+  overjetMm: number;
+  overbiteMm: number;
+  leFortApMm: number;
+  leFortVertMm: number;
+  bssoApMm: number;
+  genioApMm: number;
+  inferencePoints: string[];
+}
+
 export async function exportCephPdfReport(
   values: CephValues,
-  diagnosis: DiagnosticResult
+  diagnosis: DiagnosticResult,
+  surgicalVto?: SurgicalVtoPdfData | null,
+  patientInfo?: { patientId: string; age: string }
 ): Promise<void> {
   const doc = new jsPDF({
     orientation: 'portrait',
@@ -116,7 +129,14 @@ export async function exportCephPdfReport(
     y + 13.5
   );
   const dateStr = new Date().toLocaleDateString();
-  doc.text(dateStr, pageWidth - margin - 4, y + 7.5, { align: 'right' });
+  const patientMeta = [
+    patientInfo?.patientId?.trim() ? `ID: ${patientInfo.patientId.trim()}` : '',
+    patientInfo?.age?.trim() ? `Age: ${patientInfo.age.trim()}` : '',
+    dateStr,
+  ]
+    .filter(Boolean)
+    .join('  |  ');
+  doc.text(pdfSafe(patientMeta), pageWidth - margin - 4, y + 7.5, { align: 'right' });
 
   y += 23;
 
@@ -135,7 +155,7 @@ export async function exportCephPdfReport(
   doc.setFontSize(8.2);
   const statusBannerLines = doc.splitTextToSize(
     pdfSafe(
-      `Status: ${diagnosis.compensationStatus}  |  Dental Compensation: ${diagnosis.dentalCompensationIndex}%  |  Soft Tissue Masking: ${diagnosis.softTissueMaskingIndex}%`
+      `Status: ${diagnosis.compensationStatus}  |  Skeletal: ${diagnosis.skeletalCompensationIndex}%  |  Dental: ${diagnosis.dentalCompensationIndex}%  |  Soft Tissue: ${diagnosis.softTissueMaskingIndex}%`
     ),
     boxInnerW
   );
@@ -247,6 +267,66 @@ export async function exportCephPdfReport(
       if (col === 1 || idx === PARAMETER_META.length - 1) y += 4.2;
     });
     y += 4;
+  }
+
+  // Surgical VTO Summary & PG Point-Wise Inference (if active)
+  if (surgicalVto) {
+    const pv = surgicalVto.postValues;
+    doc.setFont('helvetica', 'bold');
+    doc.setFontSize(9.2);
+    const vtoHeaderLines = doc.splitTextToSize(
+      pdfSafe(
+        `Surgical VTO Prediction: Le Fort I (${surgicalVto.leFortApMm >= 0 ? `+${surgicalVto.leFortApMm}` : surgicalVto.leFortApMm} mm AP, ${surgicalVto.leFortVertMm >= 0 ? `+${surgicalVto.leFortVertMm}` : surgicalVto.leFortVertMm} mm Vert) | BSSO (${surgicalVto.bssoApMm >= 0 ? `+${surgicalVto.bssoApMm}` : surgicalVto.bssoApMm} mm) | Genio (${surgicalVto.genioApMm >= 0 ? `+${surgicalVto.genioApMm}` : surgicalVto.genioApMm} mm)`
+      ),
+      contentWidth - 6
+    );
+    doc.setFont('helvetica', 'bold');
+    doc.setFontSize(8.0);
+    const vtoPostLines = doc.splitTextToSize(
+      pdfSafe(
+        `Predicted Post-Op: SNA ${pv.sna}° | SNB ${pv.snb}° | ANB ${pv.anb}° | Wits ${pv.wits} mm | FMA ${pv.fma}° | OJ ${surgicalVto.overjetMm} mm | OB ${surgicalVto.overbiteMm} mm | E-Line ${pv.uLipE}/${pv.lLipE} mm | NLA ${pv.nla}°`
+      ),
+      contentWidth - 6
+    );
+    doc.setFont('helvetica', 'normal');
+    doc.setFontSize(7.9);
+    const vtoPointBlocks = surgicalVto.inferencePoints.map((pt) =>
+      doc.splitTextToSize(pdfSafe(`• ${pt}`), contentWidth - 8)
+    );
+    const vtoPointLineCount = vtoPointBlocks.reduce((acc, l) => acc + l.length, 0);
+    const vtoBoxH =
+      6 +
+      vtoHeaderLines.length * 4.0 +
+      vtoPostLines.length * 3.8 +
+      vtoPointLineCount * 3.7 +
+      vtoPointBlocks.length * 1.0 +
+      4;
+    ensureSpace(vtoBoxH + 4);
+    doc.setFillColor(238, 242, 255); // indigo-50
+    doc.setDrawColor(199, 210, 254); // indigo-200
+    doc.roundedRect(margin, y, contentWidth, vtoBoxH, 2, 2, 'FD');
+
+    let vy = y + 5.2;
+    doc.setFont('helvetica', 'bold');
+    doc.setFontSize(9.2);
+    doc.setTextColor(49, 46, 129);
+    doc.text(vtoHeaderLines, margin + 3, vy);
+    vy += vtoHeaderLines.length * 4.0 + 0.8;
+
+    doc.setFont('helvetica', 'bold');
+    doc.setFontSize(8.0);
+    doc.setTextColor(15, 23, 42);
+    doc.text(vtoPostLines, margin + 3, vy);
+    vy += vtoPostLines.length * 3.8 + 1.5;
+
+    doc.setFont('helvetica', 'normal');
+    doc.setFontSize(7.9);
+    doc.setTextColor(51, 65, 85);
+    vtoPointBlocks.forEach((lines) => {
+      doc.text(lines, margin + 4, vy);
+      vy += lines.length * 3.7 + 1.0;
+    });
+    y += vtoBoxH + 5;
   }
 
   // Steiner's Stick Planned Incisor Position Summary (font set before each splitTextToSize)
@@ -379,7 +459,7 @@ export async function exportCephPdfReport(
   const bjork = diagnosis.compensationInference;
   const bjorkLine = doc.splitTextToSize(
     pdfSafe(
-      `Bjork: Saddle ${values.saddleAngle}°, Articular ${values.articularAngle}°, Gonial ${values.gonialAngle}°, sum ${bjork.bjorkSum}° (usual 396° ± 6°). ${bjork.bjorkVerdict}`
+      `Bjork: Saddle ${values.saddleAngle}°, Articular ${values.articularAngle}°, Gonial ${values.gonialAngle}°, sum ${bjork.bjorkSum}° (usual 396° ± 6°) | Jarabak PFH/AFH: ${diagnosis.jarabakRatioPct}% | Beta Angle: ~${diagnosis.betaAngleEstimate}°. ${bjork.bjorkVerdict}`
     ),
     contentWidth - 4
   );
@@ -495,6 +575,13 @@ export async function exportCephPdfReport(
   doc.setFontSize(8.1);
   const pathwayLines = doc.splitTextToSize(pdfSafe(diagnosis.pathwayRationale), contentWidth - 6);
 
+  doc.setFont('helvetica', 'normal');
+  doc.setFontSize(7.9);
+  const planBlocks = diagnosis.treatmentPlan.map((step) =>
+    doc.splitTextToSize(pdfSafe(`• ${step}`), contentWidth - 8)
+  );
+  const planLineCount = planBlocks.reduce((acc, b) => acc + b.length, 0);
+
   doc.setFont('helvetica', 'italic');
   doc.setFontSize(7.3);
   const pathwayRefLines = doc.splitTextToSize(
@@ -505,6 +592,9 @@ export async function exportCephPdfReport(
     6 +
     pathwayTitleLines.length * 4.2 +
     pathwayLines.length * 3.9 +
+    5 +
+    planLineCount * 3.7 +
+    planBlocks.length * 0.9 +
     pathwayRefLines.length * 3.5 +
     4;
   ensureSpace(pathwayBoxH + 4);
@@ -523,7 +613,22 @@ export async function exportCephPdfReport(
   doc.setFontSize(8.1);
   doc.setTextColor(30, 41, 59);
   doc.text(pathwayLines, margin + 3, pathY);
-  pathY += pathwayLines.length * 3.9 + 1.2;
+  pathY += pathwayLines.length * 3.9 + 1.8;
+
+  doc.setFont('helvetica', 'bold');
+  doc.setFontSize(7.8);
+  doc.setTextColor(15, 118, 110);
+  doc.text('Best Suggested Treatment Plan (Case-Specific):', margin + 3, pathY);
+  pathY += 3.8;
+
+  doc.setFont('helvetica', 'normal');
+  doc.setFontSize(7.9);
+  doc.setTextColor(51, 65, 85);
+  planBlocks.forEach((lines) => {
+    doc.text(lines, margin + 4, pathY);
+    pathY += lines.length * 3.7 + 0.9;
+  });
+  pathY += 0.8;
 
   doc.setFont('helvetica', 'italic');
   doc.setFontSize(7.3);
@@ -578,6 +683,25 @@ export async function exportCephPdfReport(
     y += itemH + 2.2;
   });
 
+  // 6. Chairside Case Presentation
+  doc.setFont('helvetica', 'normal');
+  doc.setFontSize(8.0);
+  const presLines = doc.splitTextToSize(pdfSafe(diagnosis.casePresentation), contentWidth - 6);
+  const presH = 8 + presLines.length * 3.8 + 3;
+  ensureSpace(presH + 4);
+  doc.setFillColor(248, 250, 252);
+  doc.setDrawColor(203, 213, 225);
+  doc.roundedRect(margin, y, contentWidth, presH, 1.5, 1.5, 'FD');
+  doc.setFont('helvetica', 'bold');
+  doc.setFontSize(8.2);
+  doc.setTextColor(15, 23, 42);
+  doc.text('6. Chairside Case Presentation (PG Exam Summary)', margin + 3, y + 4.8);
+  doc.setFont('helvetica', 'normal');
+  doc.setFontSize(8.0);
+  doc.setTextColor(51, 65, 85);
+  doc.text(presLines, margin + 3, y + 9.2);
+  y += presH + 3;
+
   // Footer on all pages
   const totalPages = doc.getNumberOfPages();
   for (let p = 1; p <= totalPages; p++) {
@@ -586,12 +710,17 @@ export async function exportCephPdfReport(
     doc.setFontSize(7.5);
     doc.setTextColor(100, 116, 139);
     doc.text(
-      'Developed by Dr.Salman, Dr.Raghu, Dr.Srinivas Kumar',
+      'Developed by Dr. Salman, Dr. Raghu, Dr. Srinivas Kumar',
       pageWidth / 2,
       pageHeight - 8,
       { align: 'center' }
     );
   }
 
-  doc.save('CephCompensatePro_Report.pdf');
+  const safeId = patientInfo?.patientId?.trim().replace(/[^a-zA-Z0-9_-]+/g, '_');
+  const safeClass = diagnosis.skeletalClass.replace(/\s+/g, '_');
+  const fileName = safeId
+    ? `${safeId}_${safeClass}${surgicalVto ? '_VTO' : ''}_Report.pdf`
+    : `CephCompensatePro_${safeClass}${surgicalVto ? '_VTO' : ''}_Report.pdf`;
+  doc.save(fileName);
 }
