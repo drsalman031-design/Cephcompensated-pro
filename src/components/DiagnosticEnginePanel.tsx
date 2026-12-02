@@ -68,11 +68,9 @@ export function DiagnosticEnginePanel({
       {/* 3. Detailed Point-Wise Compensation Inference */}
       <div className="space-y-5 border-t border-slate-100 pt-5">
         <div>
-          <h3 className="text-sm font-bold text-slate-900">
-            Point-Wise Compensation Inference
-          </h3>
+          <h3 className="text-sm font-bold text-slate-900">What is compensating?</h3>
           <p className="text-[11px] text-slate-500">
-            Detailed breakdown of which angle compensates or compounds, and which jaw drives it
+            One short line per finding. Open a line if you want the full note.
           </p>
         </div>
 
@@ -119,7 +117,7 @@ export function DiagnosticEnginePanel({
           <div className="flex items-center justify-between gap-2 border-b border-slate-200/80 pb-2.5">
             <div className="flex items-center gap-1.5 text-xs font-bold text-slate-900">
               <ListChecks className="h-4 w-4 shrink-0 text-[#117F73]" aria-hidden="true" />
-              <span>5. Combined Point-Wise Summary Inference</span>
+              <span>5. In short</span>
             </div>
             <span className="text-[11px] font-medium text-slate-500">
               Integrated Clinical Takeaway
@@ -168,6 +166,13 @@ export function DiagnosticEnginePanel({
   );
 }
 
+function firstSentence(detail: string): string {
+  const cleaned = detail.replace(/\s*\([^)]*\)/g, '').replace(/\s+/g, ' ').trim();
+  const sentence = cleaned.split(/(?<=[.!?])\s+/)[0] ?? cleaned;
+  if (sentence.length <= 180) return sentence;
+  return `${sentence.slice(0, 176).replace(/\s+\S*$/, '')}…`;
+}
+
 function PointWiseSection({
   title,
   meta,
@@ -202,11 +207,19 @@ function PointWiseSection({
                 </span>
               </div>
               <div className="mt-1 text-[11px] font-medium text-slate-500">
-                Primary Cause / Driver: <span className="text-slate-800">{item.driverJaw}</span>
+                Driven by <span className="text-slate-800">{item.driverJaw}</span>
               </div>
               <p className="mt-1.5 text-xs leading-relaxed text-slate-700">
-                {item.detail}
+                {firstSentence(item.detail)}
               </p>
+              {item.detail.length > firstSentence(item.detail).length + 12 && (
+                <details className="mt-1.5">
+                  <summary className="cursor-pointer text-[11px] font-semibold text-[#117F73]">
+                    Full note
+                  </summary>
+                  <p className="mt-1 text-xs leading-relaxed text-slate-600">{item.detail}</p>
+                </details>
+              )}
               <div className="mt-2 flex items-start gap-1.5 border-t border-slate-200/70 pt-1.5 text-[11px] text-slate-500">
                 <BookOpen className="mt-0.5 h-3 w-3 shrink-0 text-[#117F73]" aria-hidden="true" />
                 <span>

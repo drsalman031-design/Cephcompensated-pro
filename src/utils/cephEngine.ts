@@ -1645,60 +1645,58 @@ function computeSteinerStickAnalysis(
     holdawayStatus = 'Prominent Chin / Retrusive L1';
   }
 
-  // Detailed Planned U1 Inference
-  let u1PlanAction = 'Maintain Current U1 Position';
+  const mmText = (n: number) => {
+    const r = round1(n);
+    return Number.isInteger(r) ? `${r}` : r.toFixed(1);
+  };
+
+  // One plain sentence per tooth. Millimetres and degrees stay separate.
+  let u1PlanAction = 'Keep upper tooth';
   let u1PlanInference = '';
   if (Math.abs(deltaU1Mm) < 0.75 && Math.abs(deltaU1Deg) < 2.5) {
-    u1PlanAction = 'Maintain Current U1 Position';
-    u1PlanInference = `Patient's current U1–NA (${current.u1NaMm} mm / ${current.u1NaDeg}°) already matches Steiner's individualized target (${planned.u1NaMm} mm / ${planned.u1NaDeg}°). Keep maxillary incisor torque stable while aligning the arch.`;
+    u1PlanAction = 'Keep upper tooth';
+    u1PlanInference = `Upper tooth is already at the goal: ${mmText(planned.u1NaMm)} mm forward, ${mmText(planned.u1NaDeg)}° tilt.`;
   } else if (deltaU1Mm <= -0.75) {
     const retractAmt = Math.abs(deltaU1Mm);
-    const degNote =
+    const tiltNote =
       deltaU1Deg < -1
-        ? `and upright by ${Math.abs(deltaU1Deg)}°`
+        ? ` Also reduce the tilt by ${mmText(Math.abs(deltaU1Deg))}°.`
         : deltaU1Deg > 1
-        ? `with controlled labial root torque (+${deltaU1Deg}°)`
-        : 'with bodily palatal translation';
-    u1PlanAction = `Retract U1 by ${retractAmt} mm`;
-    u1PlanInference = `For ANB ${v.anb}° and Pog–NB ${v.pogNb} mm, Steiner's planned U1 target is ${planned.u1NaMm} mm / ${planned.u1NaDeg}° (vs. current ${current.u1NaMm} mm / ${current.u1NaDeg}°). This requires retracting U1 palatally by ${retractAmt} mm ${degNote} (~${round1(retractAmt * 2)} mm arch perimeter needed)${
-      v.nla > 110
-        ? '—however, because NLA is already obtuse (' + v.nla + '°), monitor upper lip flattening closely.'
-        : '.'
+        ? ` Also increase the tilt by ${mmText(deltaU1Deg)}°.`
+        : '';
+    u1PlanAction = `Move upper tooth back ${mmText(retractAmt)} mm`;
+    u1PlanInference = `Upper tooth is ${mmText(current.u1NaMm)} mm forward. Goal is ${mmText(planned.u1NaMm)} mm. Move it back ${mmText(retractAmt)} mm.${tiltNote}${
+      v.nla > 110 ? ' The nose-lip angle is already wide, so watch the upper lip.' : ''
     }`;
   } else {
     const advAmt = Math.abs(deltaU1Mm);
-    u1PlanAction = `Advance / Procline U1 by +${advAmt} mm`;
-    u1PlanInference = `Steiner's planned U1 position (${planned.u1NaMm} mm / ${planned.u1NaDeg}°) sits ${advAmt} mm labial to the patient's current U1–NA (${current.u1NaMm} mm / ${current.u1NaDeg}°). Advance and procline U1 by +${advAmt} mm (${deltaU1Deg >= 0 ? `+${deltaU1Deg}` : deltaU1Deg}°) to establish positive overjet and restore upper lip support.`;
+    u1PlanAction = `Move upper tooth forward ${mmText(advAmt)} mm`;
+    u1PlanInference = `Upper tooth is ${mmText(current.u1NaMm)} mm forward. Goal is ${mmText(planned.u1NaMm)} mm. Bring it forward ${mmText(advAmt)} mm.`;
   }
 
-  // Detailed Planned L1 Inference
-  let l1PlanAction = 'Maintain Current L1 Position';
+  let l1PlanAction = 'Keep lower tooth';
   let l1PlanInference = '';
-  const holdawayPull =
+  const chinNote =
     v.pogNb < compL1Mm - 0.5
-      ? `Because bony chin prominence (Pog–NB ${v.pogNb} mm) is smaller than the raw ANB compromise (${compL1Mm} mm), Holdaway's modification pulls the planned L1 target lingually to ${planned.l1NbMm} mm so incisors do not look protrusive over a weak chin.`
+      ? ` Chin is small (${mmText(v.pogNb)} mm), so the lower-tooth goal is set back to match it.`
       : v.pogNb > compL1Mm + 0.5
-      ? `Because Pog–NB (${v.pogNb} mm) is prominent relative to the raw ANB compromise (${compL1Mm} mm), Holdaway's ratio allows L1 forward to ${planned.l1NbMm} mm to preserve chin–lip harmony and avoid a dished-in profile.`
-      : `Pog–NB (${v.pogNb} mm) matches the raw ANB compromise (${compL1Mm} mm), keeping Holdaway's 1:1 chin–incisor balance intact.`;
+      ? ` Chin is strong (${mmText(v.pogNb)} mm), so the lower tooth can sit slightly further forward.`
+      : '';
 
   if (Math.abs(deltaL1Mm) < 0.75 && Math.abs(deltaL1Deg) < 2.5) {
-    l1PlanAction = 'Maintain Current L1 Position';
-    l1PlanInference = `Current L1–NB (${current.l1NbMm} mm / ${current.l1NbDeg}°) already aligns with Steiner's planned target (${planned.l1NbMm} mm / ${planned.l1NbDeg}°). ${holdawayPull}`;
+    l1PlanAction = 'Keep lower tooth';
+    l1PlanInference = `Lower tooth is already at the goal: ${mmText(planned.l1NbMm)} mm forward, ${mmText(planned.l1NbDeg)}° tilt.${chinNote}`;
   } else if (deltaL1Mm <= -0.75) {
     const retractAmt = Math.abs(deltaL1Mm);
-    l1PlanAction = `Retract / Upright L1 by ${retractAmt} mm`;
-    l1PlanInference = `Steiner's planned L1 target (${planned.l1NbMm} mm / ${planned.l1NbDeg}°) requires moving L1 lingually by ${retractAmt} mm (${deltaL1Deg}°) from current ${current.l1NbMm} mm / ${current.l1NbDeg}°. ${holdawayPull}${
-      retractAmt > 3
-        ? ` Note: >3 mm lingual retraction approaches Proffit's mandibular symphysis cortical limit (FMIA ${ctx.fmia}°).`
-        : ''
+    l1PlanAction = `Move lower tooth back ${mmText(retractAmt)} mm`;
+    l1PlanInference = `Lower tooth is ${mmText(current.l1NbMm)} mm forward. Goal is ${mmText(planned.l1NbMm)} mm. Move it back ${mmText(retractAmt)} mm.${chinNote}${
+      retractAmt > 3 ? ' More than 3 mm back may meet the bone limit.' : ''
     }`;
   } else {
     const advAmt = Math.abs(deltaL1Mm);
-    l1PlanAction = `Advance / Procline L1 by +${advAmt} mm`;
-    l1PlanInference = `Steiner's planned L1 target (${planned.l1NbMm} mm / ${planned.l1NbDeg}°) places L1 +${advAmt} mm forward (${deltaL1Deg >= 0 ? `+${deltaL1Deg}` : deltaL1Deg}°) relative to current ${current.l1NbMm} mm / ${current.l1NbDeg}°. ${holdawayPull}${
-      v.impa > 100 || advAmt > 3
-        ? ` Caution: advancing L1 when IMPA is ${v.impa}° must stay within the labial cortical bone envelope.`
-        : ''
+    l1PlanAction = `Move lower tooth forward ${mmText(advAmt)} mm`;
+    l1PlanInference = `Lower tooth is ${mmText(current.l1NbMm)} mm forward. Goal is ${mmText(planned.l1NbMm)} mm. Bring it forward ${mmText(advAmt)} mm.${chinNote}${
+      v.impa > 100 || advAmt > 3 ? ' Check the bone in front of the lower tooth before moving it forward.' : ''
     }`;
   }
 
@@ -1711,50 +1709,51 @@ function computeSteinerStickAnalysis(
     Math.abs(deltaL1Mm) > 3.5 ||
     Math.abs(deltaU1Mm) > 6.5;
 
+  const signedMm = (n: number) => {
+    const r = round1(n);
+    if (Math.abs(r) < 0.05) return '0';
+    const body = Number.isInteger(Math.abs(r)) ? `${Math.abs(r)}` : Math.abs(r).toFixed(1);
+    return r > 0 ? `+${body}` : `-${body}`;
+  };
+
   let overallFeasibility = '';
   if (ctx.skeletalClass === 'Class I' && !extremeTarget) {
-    overallFeasibility = `Planned movements (ΔU1 ${deltaU1Mm >= 0 ? `+${deltaU1Mm}` : deltaU1Mm} mm, ΔL1 ${deltaL1Mm >= 0 ? `+${deltaL1Mm}` : deltaL1Mm} mm) sit comfortably inside Proffit's Envelope of Discrepancy—achievable via ${ctx.pathway.toLowerCase()}.`;
+    overallFeasibility = `This tooth movement is small enough for braces (upper ${signedMm(deltaU1Mm)} mm, lower ${signedMm(deltaL1Mm)} mm).`;
   } else if (extremeTarget) {
-    overallFeasibility = `Steiner's planned target (${planned.u1NaMm} mm U1 / ${planned.l1NbMm} mm L1) or required shift (ΔU1 ${deltaU1Mm >= 0 ? `+${deltaU1Mm}` : deltaU1Mm} mm, ΔL1 ${deltaL1Mm >= 0 ? `+${deltaL1Mm}` : deltaL1Mm} mm) pushes past safe cortical limits (~2–3 mm L1, ~6–7 mm U1). Evaluate extraction anchorage or pre-surgical decompensation + orthognathic jaw correction.`;
+    overallFeasibility = `The goal needs a large move (upper ${signedMm(deltaU1Mm)} mm, lower ${signedMm(deltaL1Mm)} mm). Check extraction or jaw surgery.`;
   } else {
-    overallFeasibility = `Planned Steiner Stick resolution (U1 ${planned.u1NaMm} mm / ${planned.u1NaDeg}°, L1 ${planned.l1NbMm} mm / ${planned.l1NbDeg}°) lies within Proffit's camouflage limits, making ${ctx.pathway.toLowerCase()} feasible while balancing Holdaway chin–lip harmony.`;
+    overallFeasibility = `The goal fits a usual braces plan (upper ${signedMm(deltaU1Mm)} mm, lower ${signedMm(deltaL1Mm)} mm).`;
   }
 
   // Two-line concise summaries directly under each Steiner Chevron card
   const u1CurTag =
     current.u1NaMm > 5.5 || current.u1NaDeg > 26
-      ? 'protruded/proclined'
+      ? 'too far forward'
       : current.u1NaMm < 2.5 || current.u1NaDeg < 18
-      ? 'retruded/upright'
-      : 'normo-positioned';
+      ? 'too far back'
+      : 'near normal';
   const l1CurTag =
     current.l1NbMm > 5.5 || current.l1NbDeg > 29
-      ? 'protruded/proclined'
+      ? 'too far forward'
       : current.l1NbMm < 2.5 || current.l1NbDeg < 21
-      ? 'retruded/upright'
-      : 'normo-positioned';
+      ? 'too far back'
+      : 'near normal';
 
   const currentSummary: [string, string] = [
-    `U1 is ${u1CurTag} (${current.u1NaMm} mm, ${current.u1NaDeg}°) and L1 is ${l1CurTag} (${current.l1NbMm} mm, ${current.l1NbDeg}°).`,
-    Math.abs(holdawayDiffMm) <= 1.5
-      ? `L1–NB (${current.l1NbMm} mm) balances Pog–NB (${current.pogNbMm} mm) within Holdaway limits.`
-      : holdawayDiffMm > 1.5
-      ? `L1 sits +${holdawayDiffMm} mm ahead of Pog–NB (${current.pogNbMm} mm), risking lip prominence.`
-      : `Pog–NB (${current.pogNbMm} mm) exceeds L1–NB by ${Math.abs(holdawayDiffMm)} mm (strong bony chin).`,
+    `Upper tooth: ${mmText(current.u1NaMm)} mm forward, ${mmText(current.u1NaDeg)}° tilt (${u1CurTag}).`,
+    `Lower tooth: ${mmText(current.l1NbMm)} mm forward, ${mmText(current.l1NbDeg)}° tilt (${l1CurTag}). Chin ${mmText(current.pogNbMm)} mm.`,
   ];
 
   const anbCompromiseSummary: [string, string] = [
-    Math.abs(anbDiff) <= 0.5
-      ? `Ideal Class I stick keeps U1 at 4 mm / 22° and L1 at 4 mm / 25°.`
-      : `For ANB ${current.anb}°, chevron sets U1 to ${anbCompromise.u1NaMm} mm / ${anbCompromise.u1NaDeg}° and L1 to ${anbCompromise.l1NbMm} mm / ${anbCompromise.l1NbDeg}°.`,
-    `Raw skeletal compromise for this ANB before adjusting for Pog–NB chin depth.`,
+    `For jaw gap ${mmText(current.anb)}°, usual upper goal is ${mmText(anbCompromise.u1NaMm)} mm and ${mmText(anbCompromise.u1NaDeg)}°.`,
+    `Usual lower goal is ${mmText(anbCompromise.l1NbMm)} mm and ${mmText(anbCompromise.l1NbDeg)}°, before the chin adjustment.`,
   ];
 
   const plannedSummary: [string, string] = [
-    `Holdaway-adjusted goal: U1 ${planned.u1NaMm} mm / ${planned.u1NaDeg}° and L1 ${planned.l1NbMm} mm / ${planned.l1NbDeg}°.`,
+    `Final goal: upper ${mmText(planned.u1NaMm)} mm and ${mmText(planned.u1NaDeg)}°, lower ${mmText(planned.l1NbMm)} mm and ${mmText(planned.l1NbDeg)}°.`,
     Math.abs(deltaU1Mm) < 0.75 && Math.abs(deltaL1Mm) < 0.75
-      ? `Incisors already sit at Steiner's individualized target—maintain position.`
-      : `Net shift needed: ΔU1 ${deltaU1Mm >= 0 ? `+${deltaU1Mm}` : deltaU1Mm} mm, ΔL1 ${deltaL1Mm >= 0 ? `+${deltaL1Mm}` : deltaL1Mm} mm for profile harmony.`,
+      ? `No meaningful tooth move is needed.`
+      : `Change from today: upper ${signedMm(deltaU1Mm)} mm, lower ${signedMm(deltaL1Mm)} mm.`,
   ];
 
   return {
@@ -1831,44 +1830,40 @@ function buildCombinedSummary(
   }
 ): CombinedSummaryPoint[] {
   const { compensationInference, steinerStick } = ctx;
-  const fmtSigned = (n: number) => (n >= 0 ? `+${n}` : `${n}`);
 
   const apSyncNote = ctx.witsAnbConsistent
     ? `ANB (${v.anb}°) and Wits (${v.wits} mm) agree`
     : `ANB (${v.anb}°) and Wits (${v.wits} mm) diverge due to occlusal plane/cranial base tilt`;
 
-  const skeletalVerticalText = `${ctx.skeletalSeverity} Skeletal ${ctx.skeletalClass} (${ctx.skeletalDriver}) where ${apSyncNote}, integrated with a ${ctx.verticalPattern.toLowerCase()} frame (FMA ${v.fma}°, Björk Sum ${compensationInference.bjorkSum}° — ${compensationInference.bjorkDirection}).`;
+  const skeletalVerticalText = `${ctx.skeletalSeverity} skeletal ${ctx.skeletalClass}. ${ctx.skeletalDriver}. Face height is ${ctx.verticalPattern.toLowerCase()} (FMA ${v.fma}°). ${apSyncNote}.`;
 
-  const dentalSteinerText = `Dentoalveolar compensation is ${ctx.compensationStatus.toLowerCase()} (${ctx.dentalCompensationIndex}% index; Interincisal ${ctx.interincisalAngle}°, FMIA ${ctx.fmia}°), while Steiner–Holdaway analysis sets planned goals at U1 ${steinerStick.planned.u1NaMm} mm/${steinerStick.planned.u1NaDeg}° (Δ${fmtSigned(steinerStick.deltaU1Mm)} mm) and L1 ${steinerStick.planned.l1NbMm} mm/${steinerStick.planned.l1NbDeg}° (Δ${fmtSigned(steinerStick.deltaL1Mm)} mm) relative to Pog–NB ${v.pogNb} mm.`;
+  const dentalSteinerText = `${ctx.compensationStatus}. Upper goal ${steinerStick.planned.u1NaMm} mm forward and ${steinerStick.planned.u1NaDeg}° tilt. Lower goal ${steinerStick.planned.l1NbMm} mm forward and ${steinerStick.planned.l1NbDeg}° tilt.`;
 
   const envelopeRisk =
     v.impa > 102 && v.fma > 29
-      ? 'Narrow hyperdivergent symphysis places labial cortical bone at high dehiscence risk if proclined further.'
+      ? 'Do not tip the lower tooth further forward — the chin bone is thin.'
       : v.impa < 82
-      ? 'Severe lingual L1 inclination approaches the lingual cortical plate, limiting further retraction.'
+      ? 'The lower tooth is already tipped back. Do not retract it further.'
       : v.nla > 110
-      ? 'Obtuse NLA (>110°) contraindicates aggressive upper incisor retraction to avoid lip flattening.'
+      ? 'Do not pull the upper tooth back hard — the upper lip would flatten.'
       : Math.abs(steinerStick.deltaL1Mm) > 3 || Math.abs(steinerStick.deltaU1Mm) > 6.5
-      ? 'Required Steiner linear shift approaches or exceeds Proffit’s orthodontic camouflage envelope.'
-      : 'Both symphyseal bone support (IMPA/FMIA) and lip drape sit safely within Proffit’s physiological envelope.';
+      ? 'The needed tooth move is large for braces alone.'
+      : 'Bone and lips can accept this tooth position.';
 
-  const softTissueBoundaryText = `Soft tissue masking is ${ctx.softTissueMaskingIndex}% (NLA ${v.nla}°, UL thickness ${v.uLipThickness} mm, E-line ${v.uLipE}/${v.lLipE} mm). ${envelopeRisk}`;
+  const softTissueBoundaryText = `Lips cover ${ctx.softTissueMaskingIndex}% of the jaw pattern. ${envelopeRisk}`;
 
   let mechanicsPriority = '';
   if (ctx.pathway === 'Pre-Surgical Decompensation + Orthognathic Surgery') {
-    mechanicsPriority =
-      'Priority is decompensating flared/retroclined incisors onto basal bone to unlock full surgical skeletal correction.';
+    mechanicsPriority = 'Put the teeth back on the bone first, then correct the jaws with surgery.';
   } else if (ctx.pathway === 'Growth Modification / Functional Therapy (if growing)') {
-    mechanicsPriority =
-      'Priority in growing patients is mandibular advancement while avoiding lower incisor proclination; otherwise revert to camouflage.';
+    mechanicsPriority = 'In a growing patient, bring the lower jaw forward and keep the lower tooth from tipping forward.';
   } else if (ctx.pathway === 'Orthodontic Camouflage') {
     mechanicsPriority =
       v.fma > 31
-        ? 'Priority is strict vertical/anchorage control (avoiding extrusive mechanics) while guiding U1/L1 toward Steiner’s planned inclination.'
-        : 'Priority is controlled torque and anchorage mechanics toward Steiner’s planned position while preserving Tweed FMIA and lip support.';
+        ? 'Use braces to reach the tooth goal, and avoid mechanics that open the bite.'
+        : 'Use braces to move the teeth to the Steiner goal while keeping lip support.';
   } else {
-    mechanicsPriority =
-      'Priority is conservative non-extraction alignment/IPR that maintains existing Class I skeletal, incisal, and soft-tissue harmony.';
+    mechanicsPriority = 'Align the teeth and keep the current jaw and lip balance.';
   }
 
   return [

@@ -58,6 +58,28 @@ export default function App() {
     });
   };
 
+  const handleApplyParsed = (partial: Partial<CephValues>) => {
+    setActivePresetId(null);
+    if (partial.anb !== undefined) setAutoLinkAnb(false);
+    setValues((prev) => {
+      const next = { ...prev };
+      (Object.keys(partial) as CephParamKey[]).forEach((key) => {
+        const raw = partial[key];
+        if (typeof raw === 'number' && Number.isFinite(raw)) {
+          next[key] = clampParam(key, raw);
+        }
+      });
+      if (
+        autoLinkAnb &&
+        partial.anb === undefined &&
+        (partial.sna !== undefined || partial.snb !== undefined)
+      ) {
+        next.anb = clampParam('anb', Math.round((next.sna - next.snb) * 10) / 10);
+      }
+      return next;
+    });
+  };
+
   const handleApplyPreset = (preset: PresetCase) => {
     setValues({ ...preset.values });
     setAutoLinkAnb(true);
@@ -106,6 +128,7 @@ export default function App() {
               autoLinkAnb={autoLinkAnb}
               onToggleAutoLinkAnb={handleToggleAutoLinkAnb}
               onUpdateParam={handleUpdateParam}
+              onApplyParsed={handleApplyParsed}
               onApplyPreset={handleApplyPreset}
               activePresetId={activePresetId}
             />
