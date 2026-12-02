@@ -134,20 +134,20 @@ export default function App() {
 
           {/* Right Panel (56% track on desktop) */}
           <div className="min-w-0 flex flex-col gap-5">
-            {/* Compact Right-Column Quick-Jump Bar */}
+            {/* Highlighted Right-Column Quick-Jump Bar */}
             <nav
               aria-label="Analysis sections"
-              className="no-print flex flex-wrap items-center gap-1.5 rounded-xl border border-slate-200/80 bg-white/90 px-3 py-2 shadow-2xs"
+              className="no-print flex flex-wrap items-center gap-2 rounded-2xl border border-teal-700/20 bg-gradient-to-r from-teal-50/80 via-white to-indigo-50/70 px-3.5 py-2.5 shadow-xs"
             >
-              <span className="mr-1 text-[10px] font-bold uppercase tracking-wider text-slate-400">
-                Sections:
+              <span className="mr-0.5 text-[11px] font-extrabold uppercase tracking-wider text-[#0F766E]">
+                Jump to:
               </span>
               {[
-                { id: 'sec-tracing', label: 'Tracing & VTO' },
-                { id: 'sec-diagnosis', label: 'Diagnosis & Plan' },
-                { id: 'sec-steiner', label: 'Steiner Stick' },
-                { id: 'sec-tweed', label: 'Tweed & Björk' },
-                { id: 'sec-viva', label: 'PG Viva & Envelope' },
+                { id: 'sec-tracing', label: '1. Tracing & VTO', cls: 'border-teal-300 bg-teal-50 text-[#0F766E] hover:bg-[#0F766E] hover:text-white' },
+                { id: 'sec-diagnosis', label: '2. Diagnosis & Plan', cls: 'border-emerald-300 bg-emerald-50 text-emerald-800 hover:bg-emerald-700 hover:text-white' },
+                { id: 'sec-steiner', label: '3. Steiner Stick', cls: 'border-sky-300 bg-sky-50 text-sky-800 hover:bg-sky-700 hover:text-white' },
+                { id: 'sec-tweed', label: '4. Tweed & Björk', cls: 'border-amber-300 bg-amber-50 text-amber-900 hover:bg-amber-700 hover:text-white' },
+                { id: 'sec-viva', label: '5. PG Viva & Envelope', cls: 'border-indigo-300 bg-indigo-50 text-indigo-800 hover:bg-indigo-700 hover:text-white' },
               ].map((sec) => (
                 <button
                   key={sec.id}
@@ -155,7 +155,7 @@ export default function App() {
                   onClick={() =>
                     document.getElementById(sec.id)?.scrollIntoView({ behavior: 'smooth', block: 'start' })
                   }
-                  className="rounded-lg px-2.5 py-1 text-[11px] font-semibold text-slate-600 transition-colors hover:bg-teal-50 hover:text-[#0F766E] cursor-pointer"
+                  className={`rounded-lg border px-3 py-1.5 text-xs font-bold shadow-2xs transition-colors cursor-pointer ${sec.cls}`}
                 >
                   {sec.label}
                 </button>
