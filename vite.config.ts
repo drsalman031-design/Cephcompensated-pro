@@ -35,6 +35,12 @@ export default defineConfig(() => {
       },
     },
     server: {
+      host: '0.0.0.0',
+      port: 43123,
+      strictPort: true,
+      // Cursor opens this app through a preview host. Without this, Vite
+      // answers that host with 403 and the link never loads.
+      allowedHosts: true,
       // HMR is disabled in AI Studio via DISABLE_HMR env var.
       // Do not modify—file watching is disabled to prevent flickering during agent edits.
       hmr: process.env.DISABLE_HMR !== 'true',
