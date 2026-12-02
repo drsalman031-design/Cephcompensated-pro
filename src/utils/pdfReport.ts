@@ -683,7 +683,47 @@ export async function exportCephPdfReport(
     y += itemH + 2.2;
   });
 
-  // 6. Chairside Case Presentation
+  // 6. Proffit's Envelope of Discrepancy (6th Ed. + Skeletal Anchorage)
+  const anbDev = Math.abs(values.anb - 2);
+  const fmaDev = Math.max(0, values.fma - 31);
+  const toothNeed = Math.max(
+    Math.abs(diagnosis.steinerStick.deltaU1Mm),
+    Math.abs(diagnosis.steinerStick.deltaL1Mm) * 1.4
+  );
+  const severityScore = Math.min(10, anbDev * 0.95 + fmaDev * 0.35 + toothNeed * 0.25);
+  const envelopeZone =
+    diagnosis.pathway === 'Pre-Surgical Decompensation + Orthognathic Surgery'
+      ? 'Orthognathic Surgery Envelope (Outer)'
+      : diagnosis.pathway === 'Growth Modification / Functional Therapy (if growing)'
+      ? 'Growth Modification Envelope (Middle, if growing)'
+      : severityScore > 2.8
+      ? 'Skeletal Anchorage / TADs Expanded Envelope'
+      : 'Conventional Orthodontics Envelope (Inner)';
+
+  doc.setFont('helvetica', 'normal');
+  doc.setFontSize(8.0);
+  const envLines = doc.splitTextToSize(
+    pdfSafe(
+      `Zone: ${envelopeZone}. Plotted from ANB ${values.anb}°, FMA ${values.fma}°, Steiner U1 delta ${diagnosis.steinerStick.deltaU1Mm >= 0 ? `+${diagnosis.steinerStick.deltaU1Mm}` : diagnosis.steinerStick.deltaU1Mm} mm, L1 delta ${diagnosis.steinerStick.deltaL1Mm >= 0 ? `+${diagnosis.steinerStick.deltaL1Mm}` : diagnosis.steinerStick.deltaL1Mm} mm. (Proffit 6th Ed. limits: Ortho ~7 mm ret / ~3 mm adv; TADs +2-4 mm; Growth Mod ~5 mm; Surgery ~10-12+ mm).`
+    ),
+    contentWidth - 6
+  );
+  const envH = 8 + envLines.length * 3.8 + 3;
+  ensureSpace(envH + 4);
+  doc.setFillColor(238, 242, 255);
+  doc.setDrawColor(199, 210, 254);
+  doc.roundedRect(margin, y, contentWidth, envH, 1.5, 1.5, 'FD');
+  doc.setFont('helvetica', 'bold');
+  doc.setFontSize(8.2);
+  doc.setTextColor(49, 46, 129);
+  doc.text("6. Proffit's Envelope of Discrepancy (6th Ed. + Skeletal Anchorage)", margin + 3, y + 4.8);
+  doc.setFont('helvetica', 'normal');
+  doc.setFontSize(8.0);
+  doc.setTextColor(51, 65, 85);
+  doc.text(envLines, margin + 3, y + 9.2);
+  y += envH + 3;
+
+  // 7. Chairside Case Presentation
   doc.setFont('helvetica', 'normal');
   doc.setFontSize(8.0);
   const presLines = doc.splitTextToSize(pdfSafe(diagnosis.casePresentation), contentWidth - 6);
@@ -695,26 +735,43 @@ export async function exportCephPdfReport(
   doc.setFont('helvetica', 'bold');
   doc.setFontSize(8.2);
   doc.setTextColor(15, 23, 42);
-  doc.text('6. Chairside Case Presentation (PG Exam Summary)', margin + 3, y + 4.8);
+  doc.text('7. Chairside Case Presentation (PG Exam Summary)', margin + 3, y + 4.8);
   doc.setFont('helvetica', 'normal');
   doc.setFontSize(8.0);
   doc.setTextColor(51, 65, 85);
   doc.text(presLines, margin + 3, y + 9.2);
   y += presH + 3;
 
-  // Footer on all pages
+  // Diagonal Watermark + Footer on all pages
   const totalPages = doc.getNumberOfPages();
   for (let p = 1; p <= totalPages; p++) {
     doc.setPage(p);
-    doc.setFont('helvetica', 'normal');
-    doc.setFontSize(7.5);
-    doc.setTextColor(100, 116, 139);
+
+    // Subtle diagonal watermark across center of each page
+    doc.setFont('helvetica', 'bold');
+    doc.setFontSize(17);
+    doc.setTextColor(226, 232, 240);
     doc.text(
       'Developed by Dr. Salman, Dr. Raghu, Dr. Srinivas Kumar',
       pageWidth / 2,
-      pageHeight - 8,
-      { align: 'center' }
+      pageHeight / 2 + 10,
+      { align: 'center', angle: 35 }
     );
+
+    // Clean footer bar
+    doc.setDrawColor(226, 232, 240);
+    doc.line(margin, pageHeight - 12, pageWidth - margin, pageHeight - 12);
+    doc.setFont('helvetica', 'normal');
+    doc.setFontSize(7.4);
+    doc.setTextColor(100, 116, 139);
+    doc.text(
+      'Developed by Dr. Salman, Dr. Raghu, Dr. Srinivas Kumar',
+      margin,
+      pageHeight - 7.5
+    );
+    doc.text(`Page ${p} of ${totalPages}`, pageWidth - margin, pageHeight - 7.5, {
+      align: 'right',
+    });
   }
 
   const safeId = patientInfo?.patientId?.trim().replace(/[^a-zA-Z0-9_-]+/g, '_');
