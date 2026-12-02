@@ -365,6 +365,38 @@ export async function exportCephPdfReport(
   doc.text(stRefLines, margin + 2, y);
   y += stRefLines.length * 3.4 + 4.5;
 
+  doc.setFont('helvetica', 'bold');
+  doc.setFontSize(10);
+  const analysisTitle = doc.splitTextToSize(pdfSafe('Tweed triangle and Bjork growth'), contentWidth);
+  doc.setFont('helvetica', 'normal');
+  doc.setFontSize(8);
+  const tweedLine = doc.splitTextToSize(
+    pdfSafe(
+      `Tweed: FMA ${values.fma}° (target 25°), IMPA ${values.impa}° (target 90°), FMIA ${diagnosis.fmia}° (target 65–68°). ${diagnosis.tweedAssessment}`
+    ),
+    contentWidth - 4
+  );
+  const bjork = diagnosis.compensationInference;
+  const bjorkLine = doc.splitTextToSize(
+    pdfSafe(
+      `Bjork: Saddle ${values.saddleAngle}°, Articular ${values.articularAngle}°, Gonial ${values.gonialAngle}°, sum ${bjork.bjorkSum}° (usual 396° ± 6°). ${bjork.bjorkVerdict}`
+    ),
+    contentWidth - 4
+  );
+  doc.setFont('helvetica', 'bold');
+  doc.setFontSize(10);
+  doc.setTextColor(17, 127, 115);
+  ensureSpace(8 + analysisTitle.length * 4.2 + (tweedLine.length + bjorkLine.length) * 3.8);
+  doc.text(analysisTitle, margin, y);
+  y += analysisTitle.length * 4.2;
+  doc.setFont('helvetica', 'normal');
+  doc.setFontSize(8);
+  doc.setTextColor(51, 65, 85);
+  doc.text(tweedLine, margin + 2, y);
+  y += tweedLine.length * 3.8 + 1.2;
+  doc.text(bjorkLine, margin + 2, y);
+  y += bjorkLine.length * 3.8 + 4;
+
   // Helper to render Point-Wise Inference Section (font set before each splitTextToSize)
   const renderSection = (title: string, items: PointWiseItem[]) => {
     doc.setFont('helvetica', 'bold');

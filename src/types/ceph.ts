@@ -94,6 +94,7 @@ export interface PointWiseItem {
 export interface CompensationInference {
   bjorkSum: number;
   bjorkDirection: 'Counter-Clockwise (Horizontal)' | 'Neutral' | 'Clockwise (Vertical)';
+  bjorkVerdict: string;
   skeletalToSkeletal: PointWiseItem[];
   skeletalToDental: PointWiseItem[];
   softTissue: PointWiseItem[];

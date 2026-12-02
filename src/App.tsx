@@ -4,6 +4,7 @@ import { DiagnosticEnginePanel } from './components/DiagnosticEnginePanel';
 import { HeaderBar } from './components/HeaderBar';
 import { LeftInputPanel } from './components/LeftInputPanel';
 import { SteinerSticksPanel } from './components/SteinerSticksPanel';
+import { TweedBjorkPanel } from './components/TweedBjorkPanel';
 import {
   AnatomicalStructure,
   CephParamKey,
@@ -144,6 +145,8 @@ export default function App() {
             />
 
             <SteinerSticksPanel steiner={diagnosis.steinerStick} />
+
+            <TweedBjorkPanel values={values} diagnosis={diagnosis} />
 
             <DiagnosticEnginePanel values={values} diagnosis={diagnosis} />
           </div>

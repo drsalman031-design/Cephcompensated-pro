@@ -588,13 +588,15 @@ export function analyzeCephalometrics(v: CephValues): DiagnosticResult {
   // Tweed's Triangle
   const fmia = Math.round((180 - v.fma - v.impa) * 10) / 10;
   const tweedSum = Math.round((v.fma + fmia + v.impa) * 10) / 10;
-  let tweedAssessment = 'FMIA within Tweed target (65°–68°)';
+  let tweedAssessment = `Lower tooth is on Tweed's target. FMIA is ${fmia}° (usual 65–68°).`;
   if (fmia < 58) {
-    tweedAssessment = `Low FMIA (${fmia}°) — Lower incisor proclined relative to FH; anchorage/extraction evaluation advised`;
-  } else if (fmia < 64) {
-    tweedAssessment = `Borderline low FMIA (${fmia}°) — mild mandibular incisor proclination`;
+    tweedAssessment = `Lower tooth is tipped forward. FMIA is ${fmia}°. Tweed's target is 65–68°.`;
+  } else if (fmia < 65) {
+    tweedAssessment = `Lower tooth is a little forward. FMIA is ${fmia}°. Tweed's target is 65–68°.`;
   } else if (fmia > 72) {
-    tweedAssessment = `High FMIA (${fmia}°) — upright/retroclined L1 relative to FH`;
+    tweedAssessment = `Lower tooth is upright. FMIA is ${fmia}°. Tweed's target is 65–68°.`;
+  } else if (fmia > 68) {
+    tweedAssessment = `Lower tooth is a little upright. FMIA is ${fmia}°. Tweed's target is 65–68°.`;
   }
 
   // Wits-ANB Consistency Check
@@ -1017,6 +1019,20 @@ function buildCompensationInference(
       : bjorkSum > 402
       ? 'Clockwise (Vertical)'
       : 'Neutral';
+  const bjorkDrivers = [
+    v.saddleAngle > 128 ? 'Saddle is open' : v.saddleAngle < 118 ? 'Saddle is closed' : '',
+    v.articularAngle > 149 ? 'Articular is open' : v.articularAngle < 137 ? 'Articular is closed' : '',
+    v.gonialAngle > 137 ? 'Gonial is open' : v.gonialAngle < 123 ? 'Gonial is closed' : '',
+  ].filter(Boolean);
+  const bjorkLead =
+    bjorkDirection === 'Counter-Clockwise (Horizontal)'
+      ? 'The chin tends to swing up and forward. Growth is more horizontal.'
+      : bjorkDirection === 'Clockwise (Vertical)'
+      ? 'The chin tends to swing down and back. Growth is more vertical.'
+      : 'Growth rotation is neutral. The chin is not swinging strongly up or down.';
+  const bjorkVerdict = bjorkDrivers.length
+    ? `${bjorkLead} ${bjorkDrivers.join('. ')}.`
+    : bjorkLead;
 
   const maxStatus =
     v.sna > 84
@@ -1465,6 +1481,7 @@ function buildCompensationInference(
   return {
     bjorkSum,
     bjorkDirection,
+    bjorkVerdict,
     skeletalToSkeletal,
     skeletalToDental,
     softTissue,
@@ -1800,6 +1817,14 @@ export function formatCaseSummary(v: CephValues, d: DiagnosticResult): string {
     `Planned: U1 ${d.steinerStick.planned.u1NaMm} mm/${d.steinerStick.planned.u1NaDeg}° | L1 ${d.steinerStick.planned.l1NbMm} mm/${d.steinerStick.planned.l1NbDeg}°`,
     `U1 Plan: ${d.steinerStick.u1PlanAction} — ${d.steinerStick.u1PlanInference}`,
     `L1 Plan: ${d.steinerStick.l1PlanAction} — ${d.steinerStick.l1PlanInference}`,
+    '',
+    '--- Tweed Triangle ---',
+    `FMA ${v.fma}° | IMPA ${v.impa}° | FMIA ${d.fmia}° | Sum ${d.tweedSum}°`,
+    d.tweedAssessment,
+    '',
+    '--- Bjork Growth ---',
+    `Saddle ${v.saddleAngle}° | Articular ${v.articularAngle}° | Gonial ${v.gonialAngle}° | Sum ${d.compensationInference.bjorkSum}°`,
+    d.compensationInference.bjorkVerdict,
     '',
     '--- Point-Wise Compensation Inference ---',
     ...d.compensationInference.skeletalToSkeletal.map((p) => `[Skeletal-Skeletal] ${p.angleLabel}: ${p.detail}`),
