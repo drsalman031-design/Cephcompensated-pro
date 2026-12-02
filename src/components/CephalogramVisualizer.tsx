@@ -1,4 +1,4 @@
-import { useMemo, useState } from 'react';
+import { useMemo, useRef, useState } from 'react';
 import { Eye, EyeOff, Minus, Plus, SlidersHorizontal, X } from 'lucide-react';
 import { AnatomicalStructure, CephParamKey, CephValues } from '../types/ceph';
 
@@ -25,6 +25,18 @@ function pointOnLineAtY(p1: Point, p2: Point, y: number): Point {
   return { x: p1.x + t * (p2.x - p1.x), y };
 }
 
+function rotateAround(point: Point, origin: Point, deg: number): Point {
+  const t = degToRad(deg);
+  const dx = point.x - origin.x;
+  const dy = point.y - origin.y;
+  const cos = Math.cos(t);
+  const sin = Math.sin(t);
+  return {
+    x: origin.x + dx * cos - dy * sin,
+    y: origin.y + dy * cos + dx * sin,
+  };
+}
+
 function lineIntersection(a1: Point, a2: Point, b1: Point, b2: Point): Point | null {
   const denom = (a1.x - a2.x) * (b1.y - b2.y) - (a1.y - a2.y) * (b1.x - b2.x);
   if (Math.abs(denom) < 0.001) return null;
@@ -49,6 +61,13 @@ export function CephalogramVisualizer({
   const [showELine, setShowELine] = useState(true);
   const [showLandmarks, setShowLandmarks] = useState(true);
   const [showAxes, setShowAxes] = useState(true);
+  const jawDrag = useRef<{
+    x: number;
+    y: number;
+    snb: number;
+    fma: number;
+    moved: boolean;
+  } | null>(null);
 
   const geo = useMemo(() => {
     // Fixed cranial landmarks (screen coordinates: +x anterior/right, +y inferior/down)
@@ -64,8 +83,7 @@ export function CephalogramVisualizer({
     const A: Point = { x: 346 + snaShift, y: 221 };
     const Pr: Point = { x: 352 + snaShift * 1.02, y: 240 };
 
-    // Mandible & Jarabak Polygon driven by SNB, FMA, Saddle, Post Cranial Base, Gonial, Mandibular Length
-    const snbShift = (values.snb - 80) * 4.2;
+    // Mandible hinges at the condyle. Rest pose is FMA 25° and SNB 80°, shifted so the incisors meet.
     const snAngleDeg = (Math.atan2(N.y - S.y, N.x - S.x) * 180) / Math.PI; // -7.38
     const arDirRad = degToRad(snAngleDeg + values.saddleAngle);
     const pcbPx = values.postCranialBase * 2.05;
@@ -75,36 +93,40 @@ export function CephalogramVisualizer({
     };
     const Co: Point = { x: Ar.x + 8, y: Ar.y - 14 };
 
-    const fmaRad = degToRad(values.fma);
-    const meSpanX = 192 + snbShift;
-    const baseMeY = 262 + meSpanX * Math.tan(fmaRad);
+    const restFmaRad = degToRad(25);
+    const restMeSpanX = 192;
+    const restBaseMeY = 262 + restMeSpanX * Math.tan(restFmaRad);
     const bodySpanX = 192 + (values.mandibularLength - 71) * 2.1;
     const gonialShiftX = (values.gonialAngle - 130) * 0.7;
-    const Me: Point = {
-      x: 138 + meSpanX,
-      y: baseMeY,
+    let Me: Point = {
+      x: 138 + restMeSpanX + 8,
+      y: restBaseMeY - 14,
     };
-    const Go: Point = {
+    let Go: Point = {
       x: Me.x - bodySpanX + gonialShiftX,
-      y: Me.y - (bodySpanX - gonialShiftX) * Math.tan(fmaRad),
+      y: Me.y - (bodySpanX - gonialShiftX) * Math.tan(restFmaRad),
     };
+    let Pog: Point = { x: Me.x + 14, y: Me.y - 24 };
+    let Gn: Point = { x: Me.x + 9, y: Me.y - 6 };
+    let B: Point = { x: Me.x + 4, y: Me.y - 54 };
+    let Id: Point = { x: Me.x + 8, y: Me.y - 72 };
 
-    const Pog: Point = {
-      x: Me.x + 14,
-      y: Me.y - 24,
+    const openDeg = values.fma - 25;
+    const apShift = (values.snb - 80) * 4.2;
+    const tipOffsetX = (fma: number) => Math.cos(degToRad(-180 + fma + values.impa)) * 20 - 1;
+    const sagittalTipX = Id.x + tipOffsetX(25);
+    const rotatedId = rotateAround(Id, Co, openDeg);
+    const keepSagittal = sagittalTipX - (rotatedId.x + tipOffsetX(values.fma));
+    const swingJaw = (point: Point): Point => {
+      const swung = rotateAround(point, Co, openDeg);
+      return { x: swung.x + keepSagittal + apShift, y: swung.y };
     };
-    const Gn: Point = {
-      x: Me.x + 9,
-      y: Me.y - 6,
-    };
-    const B: Point = {
-      x: Me.x + 4,
-      y: Me.y - 54,
-    };
-    const Id: Point = {
-      x: Me.x + 8,
-      y: Me.y - 72,
-    };
+    Me = swingJaw(Me);
+    Go = swingJaw(Go);
+    Pog = swingJaw(Pog);
+    Gn = swingJaw(Gn);
+    B = swingJaw(B);
+    Id = swingJaw(Id);
 
     // Upper Incisor (U1)
     // N->S direction in screen coords is ~172.62 deg
@@ -138,6 +160,14 @@ export function CephalogramVisualizer({
       y: l1Neck.y - Math.sin(l1Rad) * 24,
     };
     const l1Perp = { x: -Math.sin(l1Rad), y: Math.cos(l1Rad) };
+
+    const pxPerMmBite = 2.6;
+    const overjetMm = Math.round(((u1Tip.x - l1Tip.x) / pxPerMmBite) * 10) / 10;
+    const overbiteMm = Math.round(((u1Tip.y - l1Tip.y) / pxPerMmBite) * 10) / 10;
+    const biteLabel =
+      overbiteMm < -0.5 ? 'Open bite' : overbiteMm < 0.5 ? 'Edge to edge' : overbiteMm > 4 ? 'Deep bite' : 'Normal overlap';
+    const upperMolarCusp: Point = { x: u1Tip.x - 84, y: u1Tip.y + 1 };
+    const lowerMolarCusp: Point = { x: upperMolarCusp.x + (values.snb - 80) * 4.2, y: l1Tip.y + 6 };
 
     // Extended axis intersections with SN and MP
     const u1SnCross =
@@ -252,6 +282,11 @@ export function CephalogramVisualizer({
       BPrime,
       PogPrime,
       MePrime,
+      overjetMm,
+      overbiteMm,
+      biteLabel,
+      upperMolarCusp,
+      lowerMolarCusp,
     };
   }, [values]);
 
@@ -299,7 +334,7 @@ export function CephalogramVisualizer({
             Interactive Lateral Cephalogram Tracing
           </h2>
           <p className="no-print text-[11px] text-slate-500">
-            Tap Maxilla, Mandible, U1, L1, or Soft Tissue Lips on the tracing to adjust directly
+            Drag the chin forward, back, up, or down. The front teeth show the bite.
           </p>
         </div>
 
@@ -494,13 +529,37 @@ export function CephalogramVisualizer({
             />
           </g>
 
-          {/* MANDIBLE (Interactive Target) */}
+          {/* MANDIBLE (drag around the condyle: horizontal = sagittal, vertical = open/close) */}
           <g
-            onClick={() => toggleSelect('mandible')}
-            className="cursor-pointer group"
+            className="cursor-grab group touch-none"
             role="button"
             tabIndex={0}
-            aria-label="Select Mandible"
+            aria-label="Drag mandible forward, back, up, or down"
+            onPointerDown={(event) => {
+              (event.currentTarget as Element).setPointerCapture(event.pointerId);
+              jawDrag.current = {
+                x: event.clientX,
+                y: event.clientY,
+                snb: values.snb,
+                fma: values.fma,
+                moved: false,
+              };
+            }}
+            onPointerMove={(event) => {
+              const drag = jawDrag.current;
+              if (!drag) return;
+              const dx = event.clientX - drag.x;
+              const dy = event.clientY - drag.y;
+              if (Math.hypot(dx, dy) > 4) drag.moved = true;
+              if (!drag.moved) return;
+              onUpdateParam('snb', Math.round((drag.snb + dx / 7) * 10) / 10);
+              onUpdateParam('fma', Math.round((drag.fma + dy / 7) * 10) / 10);
+            }}
+            onPointerUp={() => {
+              const drag = jawDrag.current;
+              jawDrag.current = null;
+              if (drag && !drag.moved) toggleSelect('mandible');
+            }}
             onKeyDown={(e) => {
               if (e.key === 'Enter' || e.key === ' ') toggleSelect('mandible');
             }}
@@ -512,6 +571,13 @@ export function CephalogramVisualizer({
               stroke={selectedStructure === 'mandible' ? '#0F766E' : '#475569'}
               strokeWidth={selectedStructure === 'mandible' ? 2.4 : 1.6}
               className="transition-colors group-hover:stroke-[#0F766E]"
+            />
+            <rect
+              x={Math.min(geo.Go.x, geo.Pog.x) - 8}
+              y={Math.min(geo.Go.y, geo.Id.y) - 8}
+              width={Math.abs(geo.Pog.x - geo.Go.x) + 28}
+              height={geo.Me.y - Math.min(geo.Go.y, geo.Id.y) + 22}
+              fill="transparent"
             />
           </g>
 
@@ -560,6 +626,22 @@ export function CephalogramVisualizer({
               className="transition-colors"
             />
             <circle cx={geo.u1Tip.x} cy={geo.u1Tip.y} r="14" fill="transparent" />
+          </g>
+
+          {/* MOLAR OCCLUSION */}
+          <g className="pointer-events-none" aria-hidden="true">
+            <MolarCrown
+              cusp={geo.upperMolarCusp}
+              toward="up"
+              fill="#FFFFFF"
+              stroke="#0F766E"
+            />
+            <MolarCrown
+              cusp={geo.lowerMolarCusp}
+              toward="down"
+              fill="#FFFFFF"
+              stroke="#D97706"
+            />
           </g>
 
           {/* LOWER INCISOR (Interactive Target) */}
@@ -664,7 +746,7 @@ export function CephalogramVisualizer({
               x="0"
               y="0"
               width="215"
-              height="84"
+              height="98"
               rx="6"
               fill="#FFFFFF"
               fillOpacity="0.92"
@@ -684,6 +766,9 @@ export function CephalogramVisualizer({
             </text>
             <text x="10" y="76" className="fill-rose-700 font-mono text-[10px] font-semibold">
               NLA {values.nla}° · E {values.uLipE}/{values.lLipE}mm
+            </text>
+            <text x="10" y="91" className="fill-teal-800 font-mono text-[10px] font-bold">
+              OJ {formatMm(geo.overjetMm)} mm · OB {formatMm(geo.overbiteMm)} mm
             </text>
           </g>
         </svg>
@@ -725,18 +810,18 @@ export function CephalogramVisualizer({
               {selectedStructure === 'mandible' && (
                 <>
                   <QuickAdjustButton
-                    label={`SNB (${values.snb}°)`}
+                    label={`Forward / back (SNB ${values.snb}°)`}
                     onMinus={() => onUpdateParam('snb', values.snb - 1)}
                     onPlus={() => onUpdateParam('snb', values.snb + 1)}
-                    minusText="Set Back"
-                    plusText="Advance"
+                    minusText="Back"
+                    plusText="Forward"
                   />
                   <QuickAdjustButton
-                    label={`FMA (${values.fma}°)`}
+                    label={`Up / down (FMA ${values.fma}°)`}
                     onMinus={() => onUpdateParam('fma', values.fma - 1)}
                     onPlus={() => onUpdateParam('fma', values.fma + 1)}
-                    minusText="Flat"
-                    plusText="Steep"
+                    minusText="Up"
+                    plusText="Down"
                   />
                 </>
               )}
@@ -816,8 +901,75 @@ export function CephalogramVisualizer({
             </div>
           </div>
         )}
+
+        <div className="no-print mx-2 mb-3 mt-2 flex flex-col gap-2 rounded-lg border border-slate-200 bg-slate-50 px-3 py-2.5 sm:flex-row sm:items-center sm:justify-between">
+          <div>
+            <div className="text-[11px] font-bold uppercase tracking-wide text-slate-500">Lower jaw</div>
+            <p className="font-mono text-xs font-semibold tabular-nums text-slate-900">
+              Overjet {formatMm(geo.overjetMm)} mm · Overbite {formatMm(geo.overbiteMm)} mm · {geo.biteLabel}
+            </p>
+          </div>
+          <div className="flex flex-wrap gap-2">
+            <QuickAdjustButton
+              label="Sagittal"
+              onMinus={() => onUpdateParam('snb', values.snb - 1)}
+              onPlus={() => onUpdateParam('snb', values.snb + 1)}
+              minusText="Back"
+              plusText="Forward"
+            />
+            <QuickAdjustButton
+              label="Vertical"
+              onMinus={() => onUpdateParam('fma', values.fma - 1)}
+              onPlus={() => onUpdateParam('fma', values.fma + 1)}
+              minusText="Up"
+              plusText="Down"
+            />
+          </div>
+        </div>
       </div>
     </section>
+  );
+}
+
+function formatMm(value: number): string {
+  const rounded = Math.round(value * 10) / 10;
+  return Number.isInteger(rounded) ? `${rounded}` : rounded.toFixed(1);
+}
+
+function MolarCrown({
+  cusp,
+  toward,
+  fill,
+  stroke,
+}: {
+  cusp: Point;
+  toward: 'up' | 'down';
+  fill: string;
+  stroke: string;
+}) {
+  const height = 15;
+  const y = toward === 'up' ? cusp.y - height : cusp.y;
+  const groove = toward === 'up' ? cusp.y - 3 : cusp.y + 3;
+  return (
+    <g>
+      <rect
+        x={cusp.x - 8}
+        y={y}
+        width="16"
+        height={height}
+        rx="3"
+        fill={fill}
+        stroke={stroke}
+        strokeWidth="1.5"
+      />
+      <path
+        d={`M ${cusp.x - 4} ${cusp.y} L ${cusp.x} ${groove} L ${cusp.x + 4} ${cusp.y}`}
+        fill="none"
+        stroke={stroke}
+        strokeWidth="1.2"
+        strokeLinejoin="round"
+      />
+    </g>
   );
 }
 
